@@ -106,19 +106,20 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 ### Build & Protection Metrics (`v1-default`, Seed `4f626974616c446f64676532303236ff`)
 
 | Metric | Baseline | Fogger (`alpha`) | Delta |
-| :--- | ---: | ---: | ---: |
-| Game chunk size (`vendor-three` excluded) | `5 667 B` | `31 769 B` | `5.61x` *(includes VM + UTF-8 decoder)* |
-| Vite production build time | `421 ms` | `471 ms` | `+50 ms` |
+| :--- | ---: | ---: | :--- |
+| Game chunk size (`vendor-three` excluded) | `5 742 B` | `32 580 B` | `5.67x` *(includes VM + UTF-8 decoder)* |
+| Vite production build time | `430 ms` | `473 ms` | `+43 ms` |
+| WebGL avg frame time (120 frames, Playwright Chromium) | `0.048 ms` | `0.057 ms` | `+0.008 ms` (`functionalMatch: true`, `0` WebGL errors) |
 | Virtualized `critical` functions | `0` | `3` | `computeScoreSignature`, `calculateDamage`, `deriveSessionToken` |
-| Encrypted strings / GLSL shaders | `0` / `0` | `19` / `2` | `#include <common>` & uniforms preserved |
+| Encrypted strings / GLSL shaders | `0` / `0` | `20` / `2` | `#include <common>` & uniforms preserved |
 
 ### Deobfuscation & Reverse-Engineering Resistance
 
 | Tool / Attack Class | Category | Output Size | Plaintext Secret Leaks (out of 8 markers) | Status |
 | :--- | :--- | ---: | ---: | :--- |
-| Raw obfuscated chunk | — | `31 769 B` | **0 / 8** | Pass |
-| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `33 714 B` | **0 / 8** | Blocked |
-| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `38 548 B` | **0 / 8** (`shifted = 0 arrays = 0`) | Blocked |
+| Raw obfuscated chunk | — | `32 580 B` | **0 / 8** | Pass |
+| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `34 565 B` | **0 / 8** | Blocked |
+| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `39 605 B` | **0 / 8** (`shifted = 0 arrays = 0`) | Blocked |
 | [`morluto/rea`](https://github.com/morluto/rea) | Assisted Reverse-Engineering (AI) | — | *Pending manual/agent run* | See [`challenges.md`](./data/games/threejs/orbital-dodge/v1-default/challenges.md) & [`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md) |
 
 > **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).

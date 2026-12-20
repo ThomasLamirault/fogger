@@ -17,7 +17,7 @@ interface BenchHandle {
 
 function boot(): void {
   const hud = document.getElementById("hud");
-  const state = createInitialState("PILOT_042", 600);
+  let state = createInitialState("PILOT_042", 600);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050816);
@@ -73,6 +73,7 @@ function boot(): void {
   }
 
   let lastTs = performance.now();
+  let rafId = 0;
   function animate(now: number): void {
     const dt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
@@ -80,7 +81,7 @@ function boot(): void {
     if (hud) {
       hud.textContent = `HP ${state.hp} | SHD ${state.shield} | SCORE ${state.score} | W${state.wave} | ${state.sessionToken} | ${state.scoreSignature}`;
     }
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   }
 
   const bench: BenchHandle = {
@@ -88,6 +89,11 @@ function boot(): void {
     webglError: null,
     frameTimesMs,
     runFrames(count: number) {
+      cancelAnimationFrame(rafId);
+      state = createInitialState("PILOT_042", 600);
+      elapsed = 0;
+      inputX = 0;
+      inputY = 0;
       const localTimes: number[] = [];
       for (let i = 0; i < count; i++) {
         const s0 = performance.now();
@@ -105,7 +111,7 @@ function boot(): void {
   };
 
   (window as unknown as Record<string, unknown>).__ORBITAL_BENCH__ = bench;
-  requestAnimationFrame(animate);
+  rafId = requestAnimationFrame(animate);
 }
 
 boot();
