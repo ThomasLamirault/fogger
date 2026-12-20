@@ -5,7 +5,7 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import { fnv1a32, type SeededPrng } from "../prng.js";
-import type { SymbolEntry, VmFallback } from "../types.js";
+import type { SymbolEntry, Tier, VmFallback } from "../types.js";
 
 export class VmUnsupportedError extends Error {
   constructor(message: string) {
@@ -871,7 +871,7 @@ function serializeAndEncryptPayload(
   numLocals: number,
   consts: Array<number | string | boolean | null | undefined>,
   bytecode: Uint8Array,
-  seedKey: number,
+  xorInit: number,
   stride: number
 ): string {
   const chunks: number[] = [];
@@ -919,7 +919,7 @@ function serializeAndEncryptPayload(
 
   // Rolling XOR encryption
   const encrypted = new Uint8Array(plain.length);
-  let state = seedKey & 0xff;
+  let state = xorInit & 0xff;
   for (let i = 0; i < plain.length; i++) {
     encrypted[i] = plain[i] ^ state;
     state = (state + stride + (i & 0x1f)) & 0xff;
@@ -1013,55 +1013,55 @@ function buildVmInterpreterAst(
     .join("");
 
   const code = `
-    function ${vmIdent}(payload, seedKey, stride, env, args) {
-      let raw;
+    function ${vmIdent}(a0, a1, a2, env, a4) {
+      let r0;
       if (typeof Buffer !== "undefined") {
-        raw = Buffer.from(payload, "base64");
+        r0 = Buffer.from(a0, "base64");
       } else {
-        const bin = atob(payload);
-        raw = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+        const b0 = atob(a0);
+        r0 = new Uint8Array(b0.length);
+        for (let i = 0; i < b0.length; i++) r0[i] = b0.charCodeAt(i);
       }
-      const buf = new Uint8Array(raw.length);
-      let ks = seedKey & 255;
-      for (let i = 0; i < raw.length; i++) {
-        buf[i] = raw[i] ^ ks;
-        ks = (ks + stride + (i & 31)) & 255;
+      const buf = new Uint8Array(r0.length);
+      let ks = a1 & 255;
+      for (let i = 0; i < r0.length; i++) {
+        buf[i] = r0[i] ^ ks;
+        ks = (ks + a2 + (i & 31)) & 255;
       }
-      const expected = (((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0);
+      const exp = (((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0);
       let h = 0x811c9dc5;
       for (let i = 4; i < buf.length; i++) {
         h ^= buf[i];
         h = Math.imul(h, 0x01000193);
       }
-      if ((h >>> 0) !== expected) {
-        throw new Error("Fogger VM integrity check failed");
+      if ((h >>> 0) !== exp) {
+        throw new Error("E_CHK");
       }
       let p = 4;
       const u16 = () => { const v = (buf[p] << 8) | buf[p + 1]; p += 2; return v; };
-      const numLocals = u16();
-      const constCount = u16();
-      const cs = new Array(constCount);
+      const nl = u16();
+      const cc = u16();
+      const cs = new Array(cc);
       const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
       const td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-      for (let i = 0; i < constCount; i++) {
-        const tag = buf[p++];
-        if (tag === 0) cs[i] = undefined;
-        else if (tag === 1) cs[i] = null;
-        else if (tag === 2) cs[i] = false;
-        else if (tag === 3) cs[i] = true;
-        else if (tag === 4) { cs[i] = dv.getFloat64(p, false); p += 8; }
-        else if (tag === 5) {
-          const len = u16();
-          const slice = buf.subarray(p, p + len);
-          p += len;
-          cs[i] = td ? td.decode(slice) : Buffer.from(slice).toString("utf8");
+      for (let i = 0; i < cc; i++) {
+        const tg = buf[p++];
+        if (tg === 0) cs[i] = undefined;
+        else if (tg === 1) cs[i] = null;
+        else if (tg === 2) cs[i] = false;
+        else if (tg === 3) cs[i] = true;
+        else if (tg === 4) { cs[i] = dv.getFloat64(p, false); p += 8; }
+        else if (tg === 5) {
+          const ln = u16();
+          const sl = buf.subarray(p, p + ln);
+          p += ln;
+          cs[i] = td ? td.decode(sl) : Buffer.from(sl).toString("utf8");
         }
       }
-      const codeLen = u16();
-      const bc = buf.subarray(p, p + codeLen);
-      const loc = new Array(numLocals);
-      for (let i = 0; i < args.length && i < numLocals; i++) loc[i] = args[i];
+      const cl = u16();
+      const bc = buf.subarray(p, p + cl);
+      const loc = new Array(nl);
+      for (let i = 0; i < a4.length && i < nl; i++) loc[i] = a4[i];
       const st = [];
       const ts = [];
       let pc = 0;
@@ -1071,7 +1071,7 @@ function buildVmInterpreterAst(
           const op = bc[pc++];
           switch (op) {
             ${shuffledCases}
-            default: throw new Error("Fogger VM invalid opcode");
+            default: throw new Error("E_OP");
           }
         } catch (err) {
           if (ts.length > 0) {
@@ -1104,8 +1104,17 @@ export function runVmBytecodePass(
   tierMap: TierMap,
   prng: SeededPrng,
   vmFallback: VmFallback,
-  protectedIds: Set<string>
+  protectedIds: Set<string>,
+  targetTiers: ReadonlySet<Tier>
 ): VmPassResult {
+  if (targetTiers.size === 0) {
+    return {
+      virtualizedFunctions: 0,
+      fallbackNodes: new WeakSet<t.Node>(),
+      symbols: [],
+      warnings: [],
+    };
+  }
   const opValues = prng.shuffle(
     Array.from({ length: LOGICAL_OPCODES.length }, (_, i) => i + 1)
   );
@@ -1124,13 +1133,12 @@ export function runVmBytecodePass(
 
   traverse(ast, {
     Function(path) {
-      if (getEffectiveTier(path, tierMap) !== "critical") return;
+      if (!targetTiers.has(getEffectiveTier(path, tierMap))) return;
       if (path.isFunctionDeclaration() && path.node.id && protectedIds.has(path.node.id.name)) {
         return;
       }
-      // Only virtualize outermost critical functions (avoid double-virtualizing nested callbacks)
       const parentFn = path.getFunctionParent();
-      if (parentFn && getEffectiveTier(parentFn, tierMap) === "critical") {
+      if (parentFn && targetTiers.has(getEffectiveTier(parentFn, tierMap))) {
         return;
       }
 
@@ -1158,13 +1166,13 @@ export function runVmBytecodePass(
       throw err;
     }
 
-    const seedKey = prng.int(17, 241);
+    const xorInit = prng.int(17, 241);
     const stride = prng.int(3, 47) | 1;
     const payloadB64 = serializeAndEncryptPayload(
       compiled.numLocals,
       compiled.consts,
       compiled.bytecode,
-      seedKey,
+      xorInit,
       stride
     );
 
@@ -1195,7 +1203,7 @@ export function runVmBytecodePass(
 
     const callVm = t.callExpression(t.identifier(vmIdent), [
       t.stringLiteral(payloadB64),
-      t.numericLiteral(seedKey),
+      t.numericLiteral(xorInit),
       t.numericLiteral(stride),
       envArray,
       t.arrayExpression(argIdents),

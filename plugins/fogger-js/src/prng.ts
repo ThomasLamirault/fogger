@@ -3,8 +3,8 @@ export class SeededPrng {
   private readonly usedIdents = new Set<string>();
   private identCounter = 0;
 
-  constructor(seedHex: string, salt = "") {
-    this.state = fnv1a32(`${seedHex}:${salt}`);
+  constructor(seedHex: string, discriminator = "") {
+    this.state = fnv1a32(`${seedHex}:${discriminator}`);
     if (this.state === 0) {
       this.state = 0x6d2b79f5;
     }

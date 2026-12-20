@@ -13,8 +13,8 @@ pub fn default_passes_for_language(language: &str) -> BTreeMap<Tier, Vec<String>
             map.insert(
                 Tier::Standard,
                 vec![
-                    "string-encrypt".to_string(),
                     "glsl-protect".to_string(),
+                    "string-encrypt".to_string(),
                     "mba-constants".to_string(),
                     "opaque-predicates".to_string(),
                     "cff-light".to_string(),
@@ -24,8 +24,8 @@ pub fn default_passes_for_language(language: &str) -> BTreeMap<Tier, Vec<String>
             map.insert(
                 Tier::Critical,
                 vec![
-                    "string-encrypt".to_string(),
                     "glsl-protect".to_string(),
+                    "string-encrypt".to_string(),
                     "mba-constants".to_string(),
                     "vm-bytecode".to_string(),
                     "mangle".to_string(),

@@ -55,8 +55,20 @@ function resolveTierFromPlan(plan: ExecutionPlan, relPath: string): Tier {
   return matched ?? plan.default_tier;
 }
 
-export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
+/**
+ * Promotes Fogger Directives and GLSL markers to esbuild legal comments (`/*! ... *\/`)
+ * so Vite's TypeScript transpiler preserves them into the downstream transform hook.
+ */
+function promoteDirectivesToLegalComments(source: string): string {
+  return source
+    .replace(/\/\*\s*(@fogger:(?:skip|hot|standard|critical))\s*\*\//gi, "/*! $1 */")
+    .replace(/\/\/\s*(@fogger:(?:skip|hot|standard|critical))\b/gi, "/*! $1 */")
+    .replace(/\/\*\s*(glsl)\s*\*\//gi, "/*! $1 */");
+}
+
+export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin[] {
   const enabled = options.enabled ?? true;
+  if (!enabled) return [];
 
   let viteRoot = process.cwd();
   let workspaceRoot = options.workspaceRoot ?? process.cwd();
@@ -65,13 +77,26 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
   let metrics: FileMetrics[] = [];
   let symbols: SymbolEntry[] = [];
 
-  return {
+  const prePreserveDirectives: Plugin = {
+    name: "vite-plugin-fogger:preserve-directives",
+    apply: "build",
+    enforce: "pre",
+    transform(code, id) {
+      if (id.startsWith("\0")) return null;
+      const cleanId = id.split("?")[0];
+      if (cleanId.includes("node_modules")) return null;
+      if (!/\.(js|mjs|cjs|ts|mts|cts)$/i.test(cleanId)) return null;
+      const promoted = promoteDirectivesToLegalComments(code);
+      if (promoted === code) return null;
+      return { code: promoted, map: null };
+    },
+  };
+
+  const mainPlugin: Plugin = {
     name: "vite-plugin-fogger",
     apply: "build",
 
     config(userConfig) {
-      if (!enabled) return;
-
       const existingOutput = userConfig.build?.rollupOptions?.output;
       const existingManualChunks =
         !Array.isArray(existingOutput) && typeof existingOutput?.manualChunks === "function"
@@ -79,6 +104,9 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
           : undefined;
 
       return {
+        esbuild: {
+          legalComments: "inline",
+        },
         build: {
           // ADR 0002: prevent esbuild constant-folding from simplifying MBA/opaque predicates;
           // fogger-js emits compact obfuscated code on game modules directly.
@@ -88,9 +116,6 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
               manualChunks(id, meta) {
                 if (id.includes("node_modules/three/") || id.includes("node_modules\\three\\")) {
                   return "vendor-three";
-                }
-                if (id.includes("node_modules/") || id.includes("node_modules\\")) {
-                  return "vendor";
                 }
                 return existingManualChunks ? existingManualChunks(id, meta) : undefined;
               },
@@ -107,7 +132,6 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
     },
 
     buildStart() {
-      if (!enabled) return;
       metrics = [];
       symbols = [];
 
@@ -125,10 +149,11 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
         cwd: workspaceRoot,
       });
       plan = JSON.parse(stdout) as ExecutionPlan;
+      console.info(`[fogger] build seed=${plan.build_seed}`);
     },
 
     transform(code, id) {
-      if (!enabled || !plan) return null;
+      if (!plan) return null;
       if (id.startsWith("\0")) return null;
 
       const cleanId = id.split("?")[0];
@@ -141,9 +166,6 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
       const tier = resolveTierFromPlan(plan, relPath);
       if (tier === "skip") return null;
 
-      // Vite's built-in esbuild TS transpiler already ran before this transform hook,
-      // so `code` is valid JS with comments preserved. Pass a `.js` virtual filename for parsing
-      // while preserving `relPath` in metrics and Symbol Map.
       const res = transformModule(code, relPath.replace(/\.(ts|mts|cts)$/i, ".js"), plan, tier);
       res.metrics.file = relPath;
       for (const entry of res.symbol_map) {
@@ -163,7 +185,7 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
     },
 
     closeBundle() {
-      if (!enabled || !plan) return;
+      if (!plan) return;
 
       const report = {
         build_seed: plan.build_seed,
@@ -181,4 +203,6 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin {
       });
     },
   };
+
+  return [prePreserveDirectives, mainPlugin];
 }

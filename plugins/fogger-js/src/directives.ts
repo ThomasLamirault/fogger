@@ -28,16 +28,13 @@ export function analyzeDirectives(ast: t.File, defaultFileTier: Tier): TierMap {
   let fileTier: Tier = defaultFileTier;
   const nodeTiers = new WeakMap<t.Node, Tier>();
 
-  // Check file-level directive only if it appears as an explicit file comment
-  // (e.g. `@fogger-file:<tier>` or standalone leading comment on Program when not attached to a function).
-  const fileDirectiveRe = /@fogger-file:(skip|hot|standard|critical)\b/i;
-  if (ast.comments) {
-    for (const c of ast.comments) {
-      const m = fileDirectiveRe.exec(c.value);
-      if (m) {
-        fileTier = m[1].toLowerCase() as Tier;
-      }
-    }
+  // If the very first comment in the file is an @fogger:<tier> directive NOT attached directly
+  // to a function/export declaration (e.g. before imports or with a blank line at file top),
+  // treat it as a file-level Tier override.
+  const firstStmt = ast.program.body[0];
+  if (firstStmt && t.isImportDeclaration(firstStmt)) {
+    const topTier = extractTierFromComments(firstStmt.leadingComments);
+    if (topTier) fileTier = topTier;
   }
 
   traverse(ast, {
@@ -87,22 +84,4 @@ export function getEffectiveTier(path: NodePath, tierMap: TierMap): Tier {
     cur = cur.parentPath;
   }
   return tierMap.fileTier;
-}
-
-export function hasAnyTier(
-  ast: t.File,
-  tierMap: TierMap,
-  targetTiers: ReadonlySet<Tier>
-): boolean {
-  if (targetTiers.has(tierMap.fileTier)) return true;
-  let found = false;
-  traverse(ast, {
-    Function(path) {
-      if (targetTiers.has(getEffectiveTier(path, tierMap))) {
-        found = true;
-        path.stop();
-      }
-    },
-  });
-  return found;
 }

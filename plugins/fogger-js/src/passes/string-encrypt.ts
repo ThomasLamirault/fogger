@@ -5,6 +5,7 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
+import type { Tier } from "../types.js";
 
 function isEligibleString(path: NodePath<t.StringLiteral>): boolean {
   const parent = path.parentPath;
@@ -42,14 +43,15 @@ export function runStringEncryptPass(
   ast: t.File,
   tierMap: TierMap,
   prng: SeededPrng,
-  protectedIds: Set<string>
+  protectedIds: Set<string>,
+  targetTiers: ReadonlySet<Tier>
 ): { encryptedStrings: number } {
   const targets: Array<{ path: NodePath<t.StringLiteral>; value: string }> = [];
 
   traverse(ast, {
     StringLiteral(path) {
       const tier = getEffectiveTier(path, tierMap);
-      if (tier !== "standard" && tier !== "critical") return;
+      if (!targetTiers.has(tier)) return;
       if (!isEligibleString(path)) return;
       if (path.node.value.length === 0) return;
       targets.push({ path, value: path.node.value });

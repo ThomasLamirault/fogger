@@ -76,9 +76,17 @@ export function verifySecretScore(score: number, ticks: number): string {
 import { stepOrbit } from "./render/loop";
 import { verifySecretScore } from "./anticheat/score";
 
+/* @fogger:hot */
+export function hotTick(a: number, b: number): number {
+  const sum = a + b;
+  const scaled = sum * 2;
+  return scaled + 1;
+}
+
 (globalThis as unknown as Record<string, unknown>).__FOGGER_TEST_API__ = {
   stepOrbit,
   verifySecretScore,
+  hotTick,
 };
 `
       );
@@ -87,7 +95,7 @@ import { verifySecretScore } from "./anticheat/score";
         root: tmpDir,
         logLevel: "silent",
         plugins: [
-          foggerVitePlugin({
+          ...foggerVitePlugin({
             configPath: path.join(tmpDir, "fogger.toml"),
             workspaceRoot: tmpDir,
             foggerBin: FOGGER_BIN,
@@ -112,8 +120,17 @@ import { verifySecretScore } from "./anticheat/score";
       // Secret string and literal magic constant must NOT appear in plaintext in the game chunk
       expect(gameCode).not.toContain("SEAL:");
       expect(gameCode).not.toContain("91823");
-      // VM integrity guard must have survived bundling
-      expect(gameCode).toContain("Fogger VM integrity check failed");
+      // VM integrity guard must have survived bundling (using cryptic error code, not leaking tool name)
+      expect(gameCode).toContain("E_CHK");
+      expect(gameCode).not.toContain("Fogger VM");
+      // Inline @fogger:hot Directive inside a standard .ts file must survive Vite TS transpilation
+      // so hotTick is NOT CFF-flattened (no switch/while inside hotTick) and NOT MBA-encoded
+      const hotIdx = gameCode.indexOf("function hotTick(");
+      expect(hotIdx).toBeGreaterThan(-1);
+      const hotBody = gameCode.slice(hotIdx, gameCode.indexOf("}", hotIdx) + 1);
+      expect(hotBody).not.toContain("switch");
+      expect(hotBody).not.toContain("while");
+      expect(hotBody).not.toContain("_$k");
 
       // Private artifacts written to .fogger/, NEVER inside dist/
       expect(fs.existsSync(path.join(tmpDir, "dist/symbol-map.json"))).toBe(false);

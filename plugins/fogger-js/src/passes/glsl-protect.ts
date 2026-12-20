@@ -2,6 +2,7 @@ import type { NodePath } from "@babel/traverse";
 import * as t from "@babel/types";
 import { traverse } from "../babel-compat.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
+import type { Tier } from "../types.js";
 
 const GLSL_COMMENT_RE = /\bglsl\b/i;
 const GLSL_PROP_NAMES = new Set(["vertexShader", "fragmentShader"]);
@@ -55,7 +56,8 @@ function isGlslPropertyValue(path: NodePath): boolean {
  */
 export function runGlslProtectPass(
   ast: t.File,
-  tierMap: TierMap
+  tierMap: TierMap,
+  targetTiers: ReadonlySet<Tier>
 ): { protectedShaders: number } {
   let protectedShaders = 0;
   const processed = new WeakSet<t.Node>();
@@ -65,7 +67,7 @@ export function runGlslProtectPass(
       if (processed.has(path.node)) return;
       if (path.node.expressions.length > 0) return;
       const tier = getEffectiveTier(path, tierMap);
-      if (tier === "skip" || tier === "hot") return;
+      if (!targetTiers.has(tier)) return;
 
       const isTaggedGlsl =
         path.parentPath?.isTaggedTemplateExpression() &&
@@ -95,7 +97,7 @@ export function runGlslProtectPass(
     StringLiteral(path) {
       if (processed.has(path.node)) return;
       const tier = getEffectiveTier(path, tierMap);
-      if (tier === "skip" || tier === "hot") return;
+      if (!targetTiers.has(tier)) return;
       if (!isGlslPropertyValue(path) && !hasGlslComment(path.node)) return;
       const compacted = compactGlsl(path.node.value);
       path.node.value = compacted;

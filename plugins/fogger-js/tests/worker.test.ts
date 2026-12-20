@@ -56,7 +56,12 @@ describe("fogger-js NDJSON worker seam", () => {
         tier_rules: [],
         exclude: [],
         vm_fallback: "error",
-        passes_by_tier: { skip: [], hot: ["mangle"], standard: [], critical: [] },
+        passes_by_tier: {
+          skip: [],
+          hot: ["mangle"],
+          standard: ["glsl-protect", "string-encrypt", "mba-constants", "opaque-predicates", "cff-light", "mangle"],
+          critical: ["glsl-protect", "string-encrypt", "mba-constants", "vm-bytecode", "mangle"],
+        },
         symbol_map_path: ".fogger/symbol-map.json",
       },
     });

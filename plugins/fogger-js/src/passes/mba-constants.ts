@@ -4,6 +4,7 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
+import type { Tier } from "../types.js";
 
 /**
  * Mixed Boolean-Arithmetic (MBA) constant encoding + bitwise identity rewriting.
@@ -14,7 +15,8 @@ export function runMbaConstantsPass(
   ast: t.File,
   tierMap: TierMap,
   prng: SeededPrng,
-  protectedIds: Set<string>
+  protectedIds: Set<string>,
+  targetTiers: ReadonlySet<Tier>
 ): { encodedConstants: number } {
   const keyArrIdent = prng.ident("_$k");
   const k0 = prng.int(1024, 32767);
@@ -33,7 +35,7 @@ export function runMbaConstantsPass(
     BinaryExpression(path) {
       if (visitedBinary.has(path.node)) return;
       const tier = getEffectiveTier(path, tierMap);
-      if (tier !== "standard" && tier !== "critical") return;
+      if (!targetTiers.has(tier)) return;
       if (path.node.operator !== "^") return;
       // Avoid rewriting inside our own runtime helpers
       if (
@@ -72,7 +74,7 @@ export function runMbaConstantsPass(
     NumericLiteral(path) {
       if (createdNodes.has(path.node)) return;
       const tier = getEffectiveTier(path, tierMap);
-      if (tier !== "standard" && tier !== "critical") return;
+      if (!targetTiers.has(tier)) return;
 
       const parent = path.parentPath;
       if (!parent) return;

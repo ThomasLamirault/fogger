@@ -8,21 +8,21 @@ import type { Tier } from "../types.js";
 
 /**
  * Injects algebraic opaque predicates backed by a runtime seed value:
- *   ((v * (v + 1)) % 2 === 0)  is ALWAYS true for every integer v.
+ *   ((v * (v + 1)) & 1) === 0  is ALWAYS true for every integer v.
  */
 export function runOpaquePredicatesPass(
   ast: t.File,
   tierMap: TierMap,
   prng: SeededPrng,
   protectedIds: Set<string>,
-  targetTiers: ReadonlySet<Tier> = new Set(["standard"])
+  targetTiers: ReadonlySet<Tier>,
+  extraTargetFunctions?: WeakSet<t.Node>
 ): { injectedPredicates: number } {
   const seedVarIdent = prng.ident("_$p");
   let injected = 0;
   const visited = new WeakSet<t.Node>();
 
   const makeAlwaysTrueExpr = (): t.Expression => {
-    // ((_$p * (_$p + 1)) & 1) === 0
     const v1 = t.identifier(seedVarIdent);
     const v2 = t.identifier(seedVarIdent);
     const prod = t.binaryExpression(
@@ -41,9 +41,9 @@ export function runOpaquePredicatesPass(
     IfStatement(path) {
       if (visited.has(path.node)) return;
       const tier = getEffectiveTier(path, tierMap);
-      if (!targetTiers.has(tier)) return;
-      // Avoid touching runtime helper functions
       const fnParent = path.getFunctionParent();
+      const isFallbackFn = Boolean(fnParent && extraTargetFunctions?.has(fnParent.node));
+      if (!targetTiers.has(tier) && !isFallbackFn) return;
       if (
         fnParent?.isFunctionDeclaration() &&
         fnParent.node.id &&
@@ -53,8 +53,7 @@ export function runOpaquePredicatesPass(
       }
 
       visited.add(path.node);
-      const wrappedTest = t.logicalExpression("&&", makeAlwaysTrueExpr(), path.node.test);
-      path.node.test = wrappedTest;
+      path.node.test = t.logicalExpression("&&", makeAlwaysTrueExpr(), path.node.test);
       injected++;
     },
   });

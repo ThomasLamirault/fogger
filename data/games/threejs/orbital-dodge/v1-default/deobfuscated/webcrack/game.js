@@ -1,4 +1,4 @@
-import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh, O as Object3D, S as ShaderMaterial, D as DirectionalLight, P as PerspectiveCamera, b as Scene, A as AmbientLight, C as Color, W as WebGLRenderer, c as Mesh, d as OctahedronGeometry } from "./vendor-three-DTZlMMd4.js";
+import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh, O as Object3D, S as ShaderMaterial, b as Mesh, c as OctahedronGeometry, P as PerspectiveCamera, C as Color, d as Scene, A as AmbientLight, D as DirectionalLight, W as WebGLRenderer } from "./vendor-three-Bq91uOfG.js";
 (function polyfill() {
   const relList = document.createElement("link").relList;
   if (relList && relList.supports && relList.supports("modulepreload")) {
@@ -48,31 +48,31 @@ import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh
     fetch(link.href, fetchOpts);
   }
 })();
-function _$vmd33e48(payload, seedKey, stride, env, args) {
-  let raw;
+function _$vmd33e48(a0, a1, a2, env, a4) {
+  let r0;
   if (typeof Buffer !== "undefined") {
-    raw = Buffer.from(payload, "base64");
+    r0 = Buffer.from(a0, "base64");
   } else {
-    const bin = atob(payload);
-    raw = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) {
-      raw[i] = bin.charCodeAt(i);
+    const b0 = atob(a0);
+    r0 = new Uint8Array(b0.length);
+    for (let i = 0; i < b0.length; i++) {
+      r0[i] = b0.charCodeAt(i);
     }
   }
-  const buf = new Uint8Array(raw.length);
-  let ks = seedKey & 255;
-  for (let i = 0; i < raw.length; i++) {
-    buf[i] = raw[i] ^ ks;
-    ks = ks + stride + (i & 31) & 255;
+  const buf = new Uint8Array(r0.length);
+  let ks = a1 & 255;
+  for (let i = 0; i < r0.length; i++) {
+    buf[i] = r0[i] ^ ks;
+    ks = ks + a2 + (i & 31) & 255;
   }
-  const expected = (buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]) >>> 0;
+  const exp = (buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]) >>> 0;
   let h = 2166136261;
   for (let i = 4; i < buf.length; i++) {
     h ^= buf[i];
     h = Math.imul(h, 16777619);
   }
-  if (h >>> 0 !== expected) {
-    throw new Error("Fogger VM integrity check failed");
+  if (h >>> 0 !== exp) {
+    throw new Error("E_CHK");
   }
   let p = 4;
   const u16 = () => {
@@ -80,36 +80,36 @@ function _$vmd33e48(payload, seedKey, stride, env, args) {
     p += 2;
     return v;
   };
-  const numLocals = u16();
-  const constCount = u16();
-  const cs = new Array(constCount);
+  const nl = u16();
+  const cc = u16();
+  const cs = new Array(cc);
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-  for (let i = 0; i < constCount; i++) {
-    const tag = buf[p++];
-    if (tag === 0) {
+  for (let i = 0; i < cc; i++) {
+    const tg = buf[p++];
+    if (tg === 0) {
       cs[i] = undefined;
-    } else if (tag === 1) {
+    } else if (tg === 1) {
       cs[i] = null;
-    } else if (tag === 2) {
+    } else if (tg === 2) {
       cs[i] = false;
-    } else if (tag === 3) {
+    } else if (tg === 3) {
       cs[i] = true;
-    } else if (tag === 4) {
+    } else if (tg === 4) {
       cs[i] = dv.getFloat64(p, false);
       p += 8;
-    } else if (tag === 5) {
-      const len = u16();
-      const slice = buf.subarray(p, p + len);
-      p += len;
-      cs[i] = td ? td.decode(slice) : Buffer.from(slice).toString("utf8");
+    } else if (tg === 5) {
+      const ln = u16();
+      const sl = buf.subarray(p, p + ln);
+      p += ln;
+      cs[i] = td ? td.decode(sl) : Buffer.from(sl).toString("utf8");
     }
   }
-  const codeLen = u16();
-  const bc = buf.subarray(p, p + codeLen);
-  const loc = new Array(numLocals);
-  for (let i = 0; i < args.length && i < numLocals; i++) {
-    loc[i] = args[i];
+  const cl = u16();
+  const bc = buf.subarray(p, p + cl);
+  const loc = new Array(nl);
+  for (let i = 0; i < a4.length && i < nl; i++) {
+    loc[i] = a4[i];
   }
   const st = [];
   const ts = [];
@@ -408,7 +408,7 @@ function _$vmd33e48(payload, seedKey, stride, env, args) {
             break;
           }
         default:
-          throw new Error("Fogger VM invalid opcode");
+          throw new Error("E_OP");
       }
     } catch (err) {
       if (ts.length > 0) {
@@ -494,18 +494,18 @@ function createInitialState(_0x245dda, _0x6dfad = (_$k6af9a9[1] ^ 13352) + (_$k6
         _$std90b86 = 50906;
         break;
       case 65416:
-        for (let i = 0; i < _0x6dfad; i++) {
+        for (let _0x1a724a = 0; _0x1a724a < _0x6dfad; _0x1a724a++) {
           _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
-          const x = (_0xbb512 % ((_$k6af9a9[0] ^ 9863) + (_$k6af9a9[0] & 9863) * 2 - 24508) / ((_$k6af9a9[1] ^ 7038) + (_$k6af9a9[1] & 7038) * 2 - 33365) - 1) * ((_$k6af9a9[0] ^ 5281) + (_$k6af9a9[0] & 5281) * 2 - 21912);
+          const _0x4deae2 = (_0xbb512 % ((_$k6af9a9[0] ^ 9863) + (_$k6af9a9[0] & 9863) * 2 - 24508) / ((_$k6af9a9[1] ^ 7038) + (_$k6af9a9[1] & 7038) * 2 - 33365) - 1) * ((_$k6af9a9[0] ^ 5281) + (_$k6af9a9[0] & 5281) * 2 - 21912);
           _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
-          const y = (_0xbb512 % ((_$k6af9a9[2] ^ 15855) + (_$k6af9a9[2] & 15855) * 2 - 14958) / ((_$k6af9a9[1] ^ 3594) + (_$k6af9a9[1] & 3594) * 2 - 29921) - 1) * ((_$k6af9a9[0] ^ 8077) + (_$k6af9a9[0] & 8077) * 2 - 24714);
-          const z = -((_$k6af9a9[0] ^ 15216) + (_$k6af9a9[0] & 15216) * 2 - 31851) - i % ((_$k6af9a9[1] ^ 3990) + (_$k6af9a9[1] & 3990) * 2 - 31277) * 1.8;
-          const speed = (_$k6af9a9[0] ^ 14825) + (_$k6af9a9[0] & 14825) * 2 - 31463 + i % ((_$k6af9a9[2] ^ 5972) + (_$k6af9a9[2] & 5972) * 2 - 7066);
+          const _0x1df720 = (_0xbb512 % ((_$k6af9a9[2] ^ 15855) + (_$k6af9a9[2] & 15855) * 2 - 14958) / ((_$k6af9a9[1] ^ 3594) + (_$k6af9a9[1] & 3594) * 2 - 29921) - 1) * ((_$k6af9a9[0] ^ 8077) + (_$k6af9a9[0] & 8077) * 2 - 24714);
+          const _0x91e3b = -((_$k6af9a9[0] ^ 15216) + (_$k6af9a9[0] & 15216) * 2 - 31851) - _0x1a724a % ((_$k6af9a9[1] ^ 3990) + (_$k6af9a9[1] & 3990) * 2 - 31277) * 1.8;
+          const _0xce4c98 = (_$k6af9a9[0] ^ 14825) + (_$k6af9a9[0] & 14825) * 2 - 31463 + _0x1a724a % ((_$k6af9a9[2] ^ 5972) + (_$k6af9a9[2] & 5972) * 2 - 7066);
           _0x175e6e.push({
-            x,
-            y,
-            z,
-            speed
+            x: _0x4deae2,
+            y: _0x1df720,
+            z: _0x91e3b,
+            speed: _0xce4c98
           });
         }
         _$std90b86 = 6123;
@@ -528,60 +528,60 @@ function createInitialState(_0x245dda, _0x6dfad = (_$k6af9a9[1] ^ 13352) + (_$k6
     }
   }
 }
-function stepSimulation(_0x1a724a, _0x4deae2, _0x1df720, _0x91e3b) {
-  let _0xce4c98;
+function stepSimulation(_0xcdb8a8, _0xe68b22, _0xaf28b6, _0x27bf7f) {
+  let _0xabd662;
   let _$st98e620 = 46061;
   while (_$st98e620 !== 42873) {
     switch (_$st98e620) {
       case 46061:
-        _0x1a724a.ticks += 1;
+        _0xcdb8a8.ticks += 1;
         _$st98e620 = 41977;
         break;
       case 1753:
-        _0x1a724a.scoreSignature = computeScoreSignature(_0x1a724a.score, _0x1a724a.ticks, _0x1a724a.hits);
+        _0xcdb8a8.scoreSignature = computeScoreSignature(_0xcdb8a8.score, _0xcdb8a8.ticks, _0xcdb8a8.hits);
         _$st98e620 = 42873;
         break;
       case 29695:
-        _0xce4c98 = 1 + Math.floor(_0x1a724a.score / ((_$k6af9a9[0] ^ 14281) + (_$k6af9a9[0] & 14281) * 2 - 30426));
+        _0xabd662 = 1 + Math.floor(_0xcdb8a8.score / ((_$k6af9a9[0] ^ 14281) + (_$k6af9a9[0] & 14281) * 2 - 30426));
         _$st98e620 = 45267;
         break;
       case 45267:
-        if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xce4c98 !== _0x1a724a.wave) {
-          _0x1a724a.wave = _0xce4c98;
-          _0x1a724a.sessionToken = deriveSessionToken(_0x1a724a.playerId, _0x1a724a.wave);
+        if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xabd662 !== _0xcdb8a8.wave) {
+          _0xcdb8a8.wave = _0xabd662;
+          _0xcdb8a8.sessionToken = deriveSessionToken(_0xcdb8a8.playerId, _0xcdb8a8.wave);
         }
         _$st98e620 = 1753;
         break;
       case 44378:
-        _0x1a724a.playerY = Math.max(-((_$k6af9a9[1] ^ 6669) + (_$k6af9a9[1] & 6669) * 2 - 33990), Math.min((_$k6af9a9[1] ^ 14231) + (_$k6af9a9[1] & 14231) * 2 - 41552, _0x1a724a.playerY + _0x91e3b * ((_$k6af9a9[2] ^ 12753) + (_$k6af9a9[2] & 12753) * 2 - 13847) * _0x4deae2));
+        _0xcdb8a8.playerY = Math.max(-((_$k6af9a9[1] ^ 6669) + (_$k6af9a9[1] & 6669) * 2 - 33990), Math.min((_$k6af9a9[1] ^ 14231) + (_$k6af9a9[1] & 14231) * 2 - 41552, _0xcdb8a8.playerY + _0x27bf7f * ((_$k6af9a9[2] ^ 12753) + (_$k6af9a9[2] & 12753) * 2 - 13847) * _0xe68b22));
         _$st98e620 = 60042;
         break;
       case 60042:
-        for (let i = 0; i < _0x1a724a.obstacles.length; i++) {
-          const ob = _0x1a724a.obstacles[i];
-          ob.z += ob.speed * _0x4deae2;
-          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && ob.z > (_$k6af9a9[0] ^ 1247) + (_$k6af9a9[0] & 1247) * 2 - 17888) {
-            ob.z = -((_$k6af9a9[0] ^ 12088) + (_$k6af9a9[0] & 12088) * 2 - 28661);
-            _0x1a724a.score += (_$k6af9a9[2] ^ 4762) + (_$k6af9a9[2] & 4762) * 2 - 5855;
+        for (let _0x7ab608 = 0; _0x7ab608 < _0xcdb8a8.obstacles.length; _0x7ab608++) {
+          const _0xe091e8 = _0xcdb8a8.obstacles[_0x7ab608];
+          _0xe091e8.z += _0xe091e8.speed * _0xe68b22;
+          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xe091e8.z > (_$k6af9a9[0] ^ 1247) + (_$k6af9a9[0] & 1247) * 2 - 17888) {
+            _0xe091e8.z = -((_$k6af9a9[0] ^ 12088) + (_$k6af9a9[0] & 12088) * 2 - 28661);
+            _0xcdb8a8.score += (_$k6af9a9[2] ^ 4762) + (_$k6af9a9[2] & 4762) * 2 - 5855;
           }
-          const dx = ob.x - _0x1a724a.playerX;
-          const dy = ob.y - _0x1a724a.playerY;
-          const dz = ob.z;
-          const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && dist < 1.65) {
-            const dmg = calculateDamage(dist, ob.speed, _0x1a724a.shield);
-            if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && dmg > 0) {
-              _0x1a724a.hp = Math.max(0, _0x1a724a.hp - dmg);
-              _0x1a724a.shield = Math.max(0, _0x1a724a.shield - ((_$k6af9a9[0] ^ 7998) + (_$k6af9a9[0] & 7998) * 2 - 24639));
-              _0x1a724a.hits += 1;
-              ob.z = -((_$k6af9a9[0] ^ 13196) + (_$k6af9a9[0] & 13196) * 2 - 29769);
+          const _0x7c10f1 = _0xe091e8.x - _0xcdb8a8.playerX;
+          const _0xab6d3 = _0xe091e8.y - _0xcdb8a8.playerY;
+          const _0xaf9b90 = _0xe091e8.z;
+          const _0x9f8829 = Math.sqrt(_0x7c10f1 * _0x7c10f1 + _0xab6d3 * _0xab6d3 + _0xaf9b90 * _0xaf9b90);
+          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0x9f8829 < 1.65) {
+            const _0xde3ee4 = calculateDamage(_0x9f8829, _0xe091e8.speed, _0xcdb8a8.shield);
+            if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xde3ee4 > 0) {
+              _0xcdb8a8.hp = Math.max(0, _0xcdb8a8.hp - _0xde3ee4);
+              _0xcdb8a8.shield = Math.max(0, _0xcdb8a8.shield - ((_$k6af9a9[0] ^ 7998) + (_$k6af9a9[0] & 7998) * 2 - 24639));
+              _0xcdb8a8.hits += 1;
+              _0xe091e8.z = -((_$k6af9a9[0] ^ 13196) + (_$k6af9a9[0] & 13196) * 2 - 29769);
             }
           }
         }
         _$st98e620 = 29695;
         break;
       case 41977:
-        _0x1a724a.playerX = Math.max(-((_$k6af9a9[2] ^ 1230) + (_$k6af9a9[2] & 1230) * 2 - 2323), Math.min((_$k6af9a9[2] ^ 12833) + (_$k6af9a9[2] & 12833) * 2 - 13926, _0x1a724a.playerX + _0x1df720 * ((_$k6af9a9[2] ^ 14084) + (_$k6af9a9[2] & 14084) * 2 - 15178) * _0x4deae2));
+        _0xcdb8a8.playerX = Math.max(-((_$k6af9a9[2] ^ 1230) + (_$k6af9a9[2] & 1230) * 2 - 2323), Math.min((_$k6af9a9[2] ^ 12833) + (_$k6af9a9[2] & 12833) * 2 - 13926, _0xcdb8a8.playerX + _0xaf28b6 * ((_$k6af9a9[2] ^ 14084) + (_$k6af9a9[2] & 14084) * 2 - 15178) * _0xe68b22));
         _$st98e620 = 44378;
         break;
     }
@@ -597,12 +597,12 @@ function createAsteroidField(_0x83ef4b) {
   const _0xf356d4 = new InstancedMesh(_0x32822, _0x6f1e5e, _0x83ef4b);
   const _0x3dd6d4 = new Object3D();
   function _0x876124(_0x2d0a9f, _0xe2b62c) {
-    for (let i = 0; i < _0x2d0a9f.length; i++) {
-      const ob = _0x2d0a9f[i];
-      _0x3dd6d4.position.set(ob.x, ob.y, ob.z);
-      _0x3dd6d4.rotation.set(_0xe2b62c * 0.7 + i * 0.1, _0xe2b62c * 0.5 + i * 0.2, 0);
+    for (let _0x971e65 = 0; _0x971e65 < _0x2d0a9f.length; _0x971e65++) {
+      const _0x5e6109 = _0x2d0a9f[_0x971e65];
+      _0x3dd6d4.position.set(_0x5e6109.x, _0x5e6109.y, _0x5e6109.z);
+      _0x3dd6d4.rotation.set(_0xe2b62c * 0.7 + _0x971e65 * 0.1, _0xe2b62c * 0.5 + _0x971e65 * 0.2, 0);
       _0x3dd6d4.updateMatrix();
-      _0xf356d4.setMatrixAt(i, _0x3dd6d4.matrix);
+      _0xf356d4.setMatrixAt(_0x971e65, _0x3dd6d4.matrix);
     }
     _0xf356d4.instanceMatrix.needsUpdate = true;
   }
@@ -670,16 +670,16 @@ function createShieldMaterial() {
     }
   }
 }
-const _$pe58179 = function (n) {
+const _$p2ae72c = function (n) {
   return (n | 0) + (typeof globalThis === "object" ? 2 : 4);
-}(47);
+}(812);
 const _$kdd936b = function (a, m) {
   const r = [];
   for (let i = 0; i < a.length; i++) {
     r.push(a[i] ^ m);
   }
   return r;
-}([13188, 26334, 4941], 2012);
+}([13810, 24744, 5435], 426);
 const _$sdfc402 = ["h5rz0MA=", "i4Xh", "kYzl18kiJg==", "sJDl19oSJhJt", "rA==", "jq7b6eQ1DQ==", "sQ==", "vA==", "pw==", "e3EBLSPbqZrx", "Y0M2BAnJ/9Ck", "eFgtHxLE4tu5tg=="];
 const _$c788b0a = /* @__PURE__ */Object.create(null);
 function _$d41b084(i) {
@@ -707,304 +707,268 @@ function _$d41b084(i) {
   _$c788b0a[idx] = str;
   return str;
 }
-function _0xf3d564() {
-  let _0xe93c7b;
-  let _0x701f2a;
-  let _0xfff367;
-  let _0x287d6;
-  let _0x1babf7;
-  let _0x32b3ec;
-  let _0x089a;
-  let _0x71edd0;
-  let _0x49f712;
-  let _0x333d30;
-  let _0x9a3999;
-  let _0xe27aa4;
-  let _0x7ad5a7;
-  function _0x17e0d4(_0xec0129) {
-    let _0x289307;
-    let _$stf76cce = 15943;
-    while (_$stf76cce !== 4568) {
-      switch (_$stf76cce) {
-        case 8751:
-          _0x089a.uniforms.uDanger.value = 1 - _0x701f2a.hp / ((_$kdd936b[0] ^ 5880) + (_$kdd936b[0] & 5880) * 2 - 19180);
-          _$stf76cce = 37381;
-          break;
-        case 12927:
-          _0x089a.uniforms.uTime.value = _0xe27aa4;
-          _$stf76cce = 8751;
+function _0x56c26f() {
+  let _0xc4b16b;
+  let _0xdd9f2d;
+  let _0x52f0d4;
+  let _0x18923b;
+  let _0xc0f1df;
+  let _0xd8bd5a;
+  let _0x336d51;
+  let _0xc198f3;
+  let _0x6cc01a;
+  let _0xd8f51f;
+  let _0x94d09b;
+  let _0x33124;
+  let _0xdfffc1;
+  function _0x29e0c8(_0x6da80) {
+    const _0xd7169a = performance.now();
+    _0x33124 += _0x6da80;
+    stepSimulation(_0xdd9f2d, _0x6da80, _0xd8f51f, _0x94d09b);
+    _0xc198f3.position.set(_0xdd9f2d.playerX, _0xdd9f2d.playerY, 0);
+    _0x336d51.uniforms.uTime.value = _0x33124;
+    _0x336d51.uniforms.uDanger.value = 1 - _0xdd9f2d.hp / 100;
+    _0x6cc01a.updateInstances(_0xdd9f2d.obstacles, _0x33124);
+    _0xc0f1df.render(_0x52f0d4, _0x18923b);
+    _0xdfffc1.push(performance.now() - _0xd7169a);
+    if (_0xdfffc1.length > 240) {
+      _0xdfffc1.shift();
+    }
+  }
+  let _0x49a188;
+  function _0xa645aa(_0x88dc97) {
+    let _0xadd967;
+    let _$st47450b = 9864;
+    while (_$st47450b !== 32783) {
+      switch (_$st47450b) {
+        case 9864:
+          _0xadd967 = Math.min(0.05, (_0x88dc97 - _0x49a188) / ((_$kdd936b[0] ^ 5880) + (_$kdd936b[0] & 5880) * 2 - 18280));
+          _$st47450b = 3524;
           break;
         case 15943:
-          _0x289307 = performance.now();
-          _$stf76cce = 32783;
+          requestAnimationFrame(_0xa645aa);
+          _$st47450b = 32783;
           break;
-        case 32783:
-          _0xe27aa4 += _0xec0129;
-          _$stf76cce = 3459;
+        case 37020:
+          _0x29e0c8(_0xadd967);
+          _$st47450b = 19326;
           break;
-        case 51741:
-          if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && _0x7ad5a7.length > (_$kdd936b[1] ^ 12821) + (_$kdd936b[1] & 12821) * 2 - 37415) {
-            _0x7ad5a7.shift();
+        case 19326:
+          if ((_$p2ae72c * (_$p2ae72c + 1) & 1) === 0 && _0xc4b16b) {
+            _0xc4b16b.textContent = `HP ${_0xdd9f2d.hp} | SHD ${_0xdd9f2d.shield} | SCORE ${_0xdd9f2d.score} | W${_0xdd9f2d.wave} | ${_0xdd9f2d.sessionToken} | ${_0xdd9f2d.scoreSignature}`;
           }
-          _$stf76cce = 4568;
+          _$st47450b = 15943;
           break;
-        case 3459:
-          stepSimulation(_0x701f2a, _0xec0129, _0x333d30, _0x9a3999);
-          _$stf76cce = 25692;
-          break;
-        case 25692:
-          _0x71edd0.position.set(_0x701f2a.playerX, _0x701f2a.playerY, 0);
-          _$stf76cce = 12927;
-          break;
-        case 19546:
-          _0x7ad5a7.push(performance.now() - _0x289307);
-          _$stf76cce = 51741;
-          break;
-        case 37381:
-          _0x49f712.updateInstances(_0x701f2a.obstacles, _0xe27aa4);
-          _$stf76cce = 23724;
-          break;
-        case 23724:
-          _0x1babf7.render(_0xfff367, _0x287d6);
-          _$stf76cce = 19546;
+        case 3524:
+          _0x49a188 = _0x88dc97;
+          _$st47450b = 37020;
           break;
       }
     }
   }
-  let _0x20e38d;
-  function _0x1175f8(_0xfaf77d) {
-    let _0x2926f4;
-    let _$st527685 = 33067;
-    while (_$st527685 !== 58396) {
-      switch (_$st527685) {
-        case 56694:
-          _0x20e38d = _0xfaf77d;
-          _$st527685 = 4672;
-          break;
-        case 12888:
-          requestAnimationFrame(_0x1175f8);
-          _$st527685 = 58396;
-          break;
-        case 4672:
-          _0x17e0d4(_0x2926f4);
-          _$st527685 = 3138;
-          break;
-        case 3138:
-          if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && _0xe93c7b) {
-            _0xe93c7b.textContent = `HP ${_0x701f2a.hp} | SHD ${_0x701f2a.shield} | SCORE ${_0x701f2a.score} | W${_0x701f2a.wave} | ${_0x701f2a.sessionToken} | ${_0x701f2a.scoreSignature}`;
-          }
-          _$st527685 = 12888;
-          break;
-        case 33067:
-          _0x2926f4 = Math.min(0.05, (_0xfaf77d - _0x20e38d) / ((_$kdd936b[1] ^ 1865) + (_$kdd936b[1] & 1865) * 2 - 25699));
-          _$st527685 = 56694;
-          break;
-      }
-    }
-  }
-  let _0x303035;
-  let _$stdec83d = 11091;
-  while (_$stdec83d !== 42415) {
-    switch (_$stdec83d) {
-      case 34709:
-        _0x71edd0 = new Mesh(new OctahedronGeometry(0.8, 1), _0x089a);
-        _$stdec83d = 2291;
-        break;
-      case 38686:
-        _0x089a = createShieldMaterial();
-        _$stdec83d = 34709;
-        break;
-      case 20414:
-        document.body.appendChild(_0x1babf7.domElement);
-        _$stdec83d = 35117;
-        break;
-      case 50018:
-        _0x20e38d = performance.now();
-        _$stdec83d = 43406;
-        break;
-      case 47511:
-        _0x1babf7 = new WebGLRenderer({
-          antialias: true
-        });
-        _$stdec83d = 64815;
-        break;
-      case 25429:
-        _0x49f712 = createAsteroidField(_0x701f2a.obstacles.length);
-        _$stdec83d = 13827;
-        break;
-      case 50829:
-        _0x287d6.lookAt(0, 0, -((_$kdd936b[1] ^ 1010) + (_$kdd936b[1] & 1010) * 2 - 25834));
-        _$stdec83d = 47511;
-        break;
-      case 64815:
-        _0x1babf7.setSize(window.innerWidth, window.innerHeight);
-        _$stdec83d = 20414;
-        break;
-      case 17036:
-        _0xfff367.background = new Color((_$kdd936b[1] ^ 7062) + (_$kdd936b[1] & 7062) * 2 + 297854);
-        _$stdec83d = 29614;
-        break;
-      case 7760:
-        _0xfff367.add(new AmbientLight(3359061, 0.9));
-        _$stdec83d = 38686;
-        break;
-      case 52401:
-        _0x7ad5a7 = [];
-        _$stdec83d = 50018;
-        break;
-      case 36633:
-        _0xfff367.add(_0x32b3ec);
-        _$stdec83d = 7760;
-        break;
-      case 17038:
+  let _0x5662db;
+  let _$st40a259 = 35662;
+  while (_$st40a259 !== 50018) {
+    switch (_$st40a259) {
+      case 13827:
         window.addEventListener(_$d41b084(657), () => {
-          let _$st5d6971 = 56954;
-          while (_$st5d6971 !== 3791) {
-            switch (_$st5d6971) {
-              case 56954:
-                _0x333d30 = 0;
-                _$st5d6971 = 5988;
+          let _$st1e0ce1 = 23724;
+          while (_$st1e0ce1 !== 51741) {
+            switch (_$st1e0ce1) {
+              case 19546:
+                _0x94d09b = 0;
+                _$st1e0ce1 = 51741;
                 break;
-              case 5988:
-                _0x9a3999 = 0;
-                _$st5d6971 = 3791;
+              case 23724:
+                _0xd8f51f = 0;
+                _$st1e0ce1 = 19546;
                 break;
             }
           }
         });
-        _$stdec83d = 25746;
+        _$st40a259 = 35858;
+        break;
+      case 17036:
+        _0xc0f1df = new WebGLRenderer({
+          antialias: true
+        });
+        _$st40a259 = 29614;
+        break;
+      case 2291:
+        _0x94d09b = 0;
+        _$st40a259 = 25429;
+        break;
+      case 50829:
+        _0xd8bd5a = new DirectionalLight(9684477, 2.2);
+        _$st40a259 = 47511;
+        break;
+      case 20414:
+        _0x52f0d4.add(new AmbientLight(3359061, 0.9));
+        _$st40a259 = 35117;
+        break;
+      case 52401:
+        requestAnimationFrame(_0xa645aa);
+        _$st40a259 = 50018;
+        break;
+      case 7760:
+        _0x6cc01a = createAsteroidField(_0xdd9f2d.obstacles.length);
+        _$st40a259 = 38686;
+        break;
+      case 48991:
+        _0x52f0d4 = new Scene();
+        _$st40a259 = 54283;
+        break;
+      case 64815:
+        _0x52f0d4.add(_0xd8bd5a);
+        _$st40a259 = 20414;
         break;
       case 19437:
-        _0x9a3999 = 0;
-        _$stdec83d = 12161;
+        _0xdfffc1 = [];
+        _$st40a259 = 12161;
         break;
-      case 35858:
-        _0x333d30 = 0;
-        _$stdec83d = 19437;
+      case 3605:
+        _0x18923b.lookAt(0, 0, -((_$kdd936b[1] ^ 1010) + (_$kdd936b[1] & 1010) * 2 - 25834));
+        _$st40a259 = 17036;
+        break;
+      case 21206:
+        document.body.appendChild(_0xc0f1df.domElement);
+        _$st40a259 = 50829;
+        break;
+      case 47511:
+        _0xd8bd5a.position.set((_$kdd936b[1] ^ 2180) + (_$kdd936b[1] & 2180) * 2 - 27008, (_$kdd936b[1] ^ 7469) + (_$kdd936b[1] & 7469) * 2 - 32293, (_$kdd936b[1] ^ 2229) + (_$kdd936b[1] & 2229) * 2 - 27055);
+        _$st40a259 = 64815;
+        break;
+      case 24265:
+        _0xdd9f2d = createInitialState(_$d41b084(666), (_$kdd936b[1] ^ 4267) + (_$kdd936b[1] & 4267) * 2 - 28501);
+        _$st40a259 = 48991;
+        break;
+      case 54283:
+        _0x52f0d4.background = new Color((_$kdd936b[1] ^ 7062) + (_$kdd936b[1] & 7062) * 2 + 297854);
+        _$st40a259 = 11091;
+        break;
+      case 12161:
+        _0x49a188 = performance.now();
+        _$st40a259 = 17038;
+        break;
+      case 29614:
+        _0xc0f1df.setSize(window.innerWidth, window.innerHeight);
+        _$st40a259 = 21206;
+        break;
+      case 35117:
+        _0x336d51 = createShieldMaterial();
+        _$st40a259 = 24312;
+        break;
+      case 36633:
+        _0x52f0d4.add(_0xc198f3);
+        _$st40a259 = 7760;
+        break;
+      case 11091:
+        _0x18923b = new PerspectiveCamera((_$kdd936b[1] ^ 8990) + (_$kdd936b[1] & 8990) * 2 - 33759, window.innerWidth / window.innerHeight, 0.1, (_$kdd936b[0] ^ 14520) + (_$kdd936b[0] & 14520) * 2 - 27720);
+        _$st40a259 = 773;
         break;
       case 773:
-        _0x701f2a = createInitialState(_$d41b084(666), (_$kdd936b[1] ^ 4267) + (_$kdd936b[1] & 4267) * 2 - 28501);
-        _$stdec83d = 3605;
+        _0x18923b.position.set(0, 2.5, (_$kdd936b[1] ^ 15169) + (_$kdd936b[1] & 15169) * 2 - 39994);
+        _$st40a259 = 3605;
         break;
-      case 43406:
-        _0x303035 = {
+      case 34709:
+        _0xd8f51f = 0;
+        _$st40a259 = 2291;
+        break;
+      case 25746:
+        window.__ORBITAL_BENCH__ = _0x5662db;
+        _$st40a259 = 52401;
+        break;
+      case 35858:
+        _0x33124 = 0;
+        _$st40a259 = 19437;
+        break;
+      case 35662:
+        _0xc4b16b = document.getElementById(_$d41b084(658));
+        _$st40a259 = 24265;
+        break;
+      case 38686:
+        _0x52f0d4.add(_0x6cc01a.mesh);
+        _$st40a259 = 34709;
+        break;
+      case 24312:
+        _0xc198f3 = new Mesh(new OctahedronGeometry(0.8, 1), _0x336d51);
+        _$st40a259 = 36633;
+        break;
+      case 17038:
+        _0x5662db = {
           ready: true,
           webglError: null,
-          frameTimesMs: _0x7ad5a7,
-          runFrames(_0xa22ab3) {
-            let _0x1f30e8;
-            let _0x1a070a;
-            let _$st8eadc2 = 42960;
-            while (_$st8eadc2 !== 51907) {
-              switch (_$st8eadc2) {
-                case 42960:
-                  _0x1f30e8 = [];
-                  _$st8eadc2 = 27086;
+          frameTimesMs: _0xdfffc1,
+          runFrames(_0x5eb443) {
+            let _0x3c42b6;
+            let _0x686413;
+            let _$stf7ffaa = 37163;
+            while (_$stf7ffaa !== 53970) {
+              switch (_$stf7ffaa) {
+                case 49702:
+                  _0x686413 = _0x3c42b6.reduce((_0x2d154a, _0x3c8713) => _0x2d154a + _0x3c8713, 0) / Math.max(1, _0x3c42b6.length);
+                  _$stf7ffaa = 16006;
                   break;
-                case 52141:
+                case 16006:
                   return {
-                    avgFrameMs: _0x1a070a,
-                    score: _0x701f2a.score,
-                    signature: _0x701f2a.scoreSignature,
-                    token: _0x701f2a.sessionToken
+                    avgFrameMs: _0x686413,
+                    score: _0xdd9f2d.score,
+                    signature: _0xdd9f2d.scoreSignature,
+                    token: _0xdd9f2d.sessionToken
                   };
-                case 41882:
-                  _0x1a070a = _0x1f30e8.reduce((_0xbaa628, _0xe0c356) => _0xbaa628 + _0xe0c356, 0) / Math.max(1, _0x1f30e8.length);
-                  _$st8eadc2 = 52141;
+                case 37163:
+                  _0x3c42b6 = [];
+                  _$stf7ffaa = 35047;
                   break;
-                case 27086:
-                  for (let i = 0; i < _0xa22ab3; i++) {
-                    const s0 = performance.now();
-                    _0x17e0d4(1 / ((_$kdd936b[2] ^ 16005) + (_$kdd936b[2] & 16005) * 2 - 21210));
-                    _0x1f30e8.push(performance.now() - s0);
+                case 35047:
+                  for (let _0x44a8c2 = 0; _0x44a8c2 < _0x5eb443; _0x44a8c2++) {
+                    const _0xcc5bcf = performance.now();
+                    _0x29e0c8(1 / ((_$kdd936b[1] ^ 12821) + (_$kdd936b[1] & 12821) * 2 - 37595));
+                    _0x3c42b6.push(performance.now() - _0xcc5bcf);
                   }
-                  _$st8eadc2 = 41882;
+                  _$stf7ffaa = 49702;
                   break;
               }
             }
           }
         };
-        _$stdec83d = 5418;
+        _$st40a259 = 25746;
         break;
-      case 13827:
-        _0xfff367.add(_0x49f712.mesh);
-        _$stdec83d = 35858;
-        break;
-      case 21206:
-        _0x287d6.position.set(0, 2.5, (_$kdd936b[1] ^ 15169) + (_$kdd936b[1] & 15169) * 2 - 39994);
-        _$stdec83d = 50829;
-        break;
-      case 12161:
-        window.addEventListener(_$d41b084(659), _0x7753ff => {
-          let _$ste1afde = 47495;
-          while (_$ste1afde !== 57415) {
-            switch (_$ste1afde) {
-              case 3620:
-                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(662) || _0x7753ff.key === _$d41b084(663))) {
-                  _0x9a3999 = 1;
+      case 25429:
+        window.addEventListener(_$d41b084(659), _0xde1f6e => {
+          let _$st1df787 = 33067;
+          while (_$st1df787 !== 12888) {
+            switch (_$st1df787) {
+              case 3138:
+                if ((_$p2ae72c * (_$p2ae72c + 1) & 1) === 0 && (_0xde1f6e.key === _$d41b084(667) || _0xde1f6e.key === _$d41b084(665))) {
+                  _0x94d09b = -1;
                 }
-                _$ste1afde = 55288;
+                _$st1df787 = 12888;
                 break;
-              case 55288:
-                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(667) || _0x7753ff.key === _$d41b084(665))) {
-                  _0x9a3999 = -1;
+              case 56694:
+                if ((_$p2ae72c * (_$p2ae72c + 1) & 1) === 0 && (_0xde1f6e.key === _$d41b084(668) || _0xde1f6e.key === _$d41b084(661))) {
+                  _0xd8f51f = 1;
                 }
-                _$ste1afde = 57415;
+                _$st1df787 = 4672;
                 break;
-              case 23437:
-                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(668) || _0x7753ff.key === _$d41b084(661))) {
-                  _0x333d30 = 1;
+              case 4672:
+                if ((_$p2ae72c * (_$p2ae72c + 1) & 1) === 0 && (_0xde1f6e.key === _$d41b084(662) || _0xde1f6e.key === _$d41b084(663))) {
+                  _0x94d09b = 1;
                 }
-                _$ste1afde = 3620;
+                _$st1df787 = 3138;
                 break;
-              case 47495:
-                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(660) || _0x7753ff.key === _$d41b084(664))) {
-                  _0x333d30 = -1;
+              case 33067:
+                if ((_$p2ae72c * (_$p2ae72c + 1) & 1) === 0 && (_0xde1f6e.key === _$d41b084(660) || _0xde1f6e.key === _$d41b084(664))) {
+                  _0xd8f51f = -1;
                 }
-                _$ste1afde = 23437;
+                _$st1df787 = 56694;
                 break;
             }
           }
         });
-        _$stdec83d = 17038;
-        break;
-      case 3605:
-        _0xfff367 = new Scene();
-        _$stdec83d = 17036;
-        break;
-      case 2291:
-        _0xfff367.add(_0x71edd0);
-        _$stdec83d = 25429;
-        break;
-      case 36026:
-        requestAnimationFrame(_0x1175f8);
-        _$stdec83d = 42415;
-        break;
-      case 29614:
-        _0x287d6 = new PerspectiveCamera((_$kdd936b[1] ^ 8990) + (_$kdd936b[1] & 8990) * 2 - 33759, window.innerWidth / window.innerHeight, 0.1, (_$kdd936b[0] ^ 14520) + (_$kdd936b[0] & 14520) * 2 - 27720);
-        _$stdec83d = 21206;
-        break;
-      case 11091:
-        _0xe93c7b = document.getElementById(_$d41b084(658));
-        _$stdec83d = 773;
-        break;
-      case 5418:
-        window.__ORBITAL_BENCH__ = _0x303035;
-        _$stdec83d = 36026;
-        break;
-      case 25746:
-        _0xe27aa4 = 0;
-        _$stdec83d = 52401;
-        break;
-      case 24312:
-        _0x32b3ec.position.set((_$kdd936b[1] ^ 2180) + (_$kdd936b[1] & 2180) * 2 - 27008, (_$kdd936b[1] ^ 7469) + (_$kdd936b[1] & 7469) * 2 - 32293, (_$kdd936b[1] ^ 2229) + (_$kdd936b[1] & 2229) * 2 - 27055);
-        _$stdec83d = 36633;
-        break;
-      case 35117:
-        _0x32b3ec = new DirectionalLight(9684477, 2.2);
-        _$stdec83d = 24312;
+        _$st40a259 = 13827;
         break;
     }
   }
 }
-_0xf3d564();
+_0x56c26f();

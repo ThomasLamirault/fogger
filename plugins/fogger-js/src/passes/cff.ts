@@ -7,31 +7,31 @@ import type { Tier } from "../types.js";
 /**
  * Control Flow Flattening (CFF): rewrites top-level sequential statements of a function
  * into a randomized switch-dispatch state machine.
+ * In `heavy` mode (used for `vm_fallback = "ast"`), also injects decoy unreachable states.
  */
 export function runCffPass(
   ast: t.File,
   tierMap: TierMap,
   prng: SeededPrng,
   protectedIds: Set<string>,
-  targetTiers: ReadonlySet<Tier> = new Set(["standard"])
+  targetTiers: ReadonlySet<Tier>,
+  extraHeavyFunctions?: WeakSet<t.Node>
 ): { flattenedFunctions: number } {
   let flattenedFunctions = 0;
 
   traverse(ast, {
     Function(path) {
       const tier = getEffectiveTier(path, tierMap);
-      if (!targetTiers.has(tier)) return;
+      const isHeavy = Boolean(extraHeavyFunctions?.has(path.node));
+      if (!targetTiers.has(tier) && !isHeavy) return;
       if (path.isFunctionDeclaration() && path.node.id && protectedIds.has(path.node.id.name)) {
         return;
       }
       if (!t.isBlockStatement(path.node.body)) return;
 
       const stmts = path.node.body.body;
-      if (stmts.length < 2) return;
+      if (stmts.length < (isHeavy ? 1 : 2)) return;
 
-      // Keep nested FunctionDeclarations hoisted; separate executable statements.
-      // Skip if any top-level let/const declaration is referenced across subsequent statements
-      // unless we hoist the declaration to `let name;` above the dispatcher loop.
       const hoistedDecls: t.Statement[] = [];
       const hoistedLetNames = new Set<string>();
       const execSteps: t.Statement[] = [];
@@ -42,7 +42,6 @@ export function runCffPass(
           continue;
         }
         if (t.isVariableDeclaration(stmt)) {
-          // Only hoist simple identifier declarators; skip destructuring to stay 100% safe
           const allSimple = stmt.declarations.every((d) => t.isIdentifier(d.id));
           if (!allSimple) return;
 
@@ -71,18 +70,20 @@ export function runCffPass(
         execSteps.push(stmt);
       }
 
-      if (execSteps.length < 2) return;
+      if (execSteps.length < (isHeavy ? 1 : 2)) return;
 
-      // Assign unique random state IDs
       const stateIds: number[] = [];
       const usedStates = new Set<number>();
-      for (let i = 0; i <= execSteps.length; i++) {
+      const allocState = () => {
         let candidate = prng.int(0x100, 0xffff);
         while (usedStates.has(candidate)) {
           candidate = prng.int(0x100, 0xffff);
         }
         usedStates.add(candidate);
-        stateIds.push(candidate);
+        return candidate;
+      };
+      for (let i = 0; i <= execSteps.length; i++) {
+        stateIds.push(allocState());
       }
 
       const exitState = stateIds[execSteps.length];
@@ -101,6 +102,22 @@ export function runCffPass(
         consequent.push(t.breakStatement());
         return t.switchCase(t.numericLiteral(stateIds[i]), consequent);
       });
+
+      // Heavy CFF adds decoy unreachable states that bounce to exit/other states
+      if (isHeavy) {
+        for (let d = 0; d < 2; d++) {
+          const decoyId = allocState();
+          const target = stateIds[prng.int(0, stateIds.length - 1)];
+          cases.push(
+            t.switchCase(t.numericLiteral(decoyId), [
+              t.expressionStatement(
+                t.assignmentExpression("=", t.identifier(stateVar), t.numericLiteral(target))
+              ),
+              t.breakStatement(),
+            ])
+          );
+        }
+      }
 
       const shuffledCases = prng.shuffle(cases);
       const stateInit = t.variableDeclaration("let", [

@@ -2,10 +2,10 @@ use crate::FoggerError;
 use crate::config::FoggerConfig;
 use std::path::Path;
 
-/// Cascade resolution order (Q18):
+/// Cascade resolution order for Language Plugins:
 /// 1. Explicit command in `fogger.toml` (`[plugins.<lang>] command = [...]`)
 /// 2. Environment variable `FOGGER_PLUGIN_<LANG>`
-/// 3. Local monorepo workspace (`plugins/fogger-<lang>/dist/worker.js` via `node` for js)
+/// 3. Local monorepo workspace (`plugins/fogger-<lang>/dist/worker.js` or native binary)
 /// 4. Executable `fogger-plugin-<lang>` in `PATH`
 pub fn resolve_plugin_command(
     config: &FoggerConfig,
@@ -30,14 +30,19 @@ pub fn resolve_plugin_command(
         }
     }
 
-    if language == "js" {
-        let local_worker = workspace_root.join("plugins/fogger-js/dist/worker.js");
-        if local_worker.is_file() {
-            return Ok(vec![
-                "node".to_string(),
-                local_worker.to_string_lossy().to_string(),
-            ]);
-        }
+    let local_js_worker = workspace_root.join(format!("plugins/fogger-{language}/dist/worker.js"));
+    if local_js_worker.is_file() {
+        return Ok(vec![
+            "node".to_string(),
+            local_js_worker.to_string_lossy().to_string(),
+        ]);
+    }
+
+    let local_native = workspace_root.join(format!(
+        "plugins/fogger-{language}/dist/fogger-plugin-{language}"
+    ));
+    if local_native.is_file() {
+        return Ok(vec![local_native.to_string_lossy().to_string()]);
     }
 
     Ok(vec![format!("fogger-plugin-{language}")])

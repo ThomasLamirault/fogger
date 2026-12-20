@@ -10,13 +10,11 @@ export default defineConfig({
   root: __dirname,
   plugins: [
     ...(enableFogger
-      ? [
-          foggerVitePlugin({
-            configPath: path.join(__dirname, "fogger.toml"),
-            workspaceRoot: __dirname,
-            seed: process.env.FOGGER_SEED,
-          }),
-        ]
+      ? foggerVitePlugin({
+          configPath: path.join(__dirname, "fogger.toml"),
+          workspaceRoot: __dirname,
+          seed: process.env.FOGGER_SEED,
+        })
       : []),
   ],
   build: {

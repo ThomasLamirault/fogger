@@ -14,16 +14,16 @@ function makePlan(overrides: Partial<ExecutionPlan> = {}): ExecutionPlan {
       skip: [],
       hot: ["mangle"],
       standard: [
-        "string-encrypt",
         "glsl-protect",
+        "string-encrypt",
         "mba-constants",
         "opaque-predicates",
         "cff-light",
         "mangle",
       ],
       critical: [
-        "string-encrypt",
         "glsl-protect",
+        "string-encrypt",
         "mba-constants",
         "vm-bytecode",
         "mangle",
