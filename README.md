@@ -120,7 +120,7 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 | Raw obfuscated chunk | — | `38 083 B` | **0 / 17** | Pass |
 | [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `40 047 B` | **0 / 17** | Blocked |
 | [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `45 334 B` | **0 / 17** (`shifted = 0 arrays = 0`) | Blocked |
-| [`morluto/rea`](https://github.com/morluto/rea) | Assisted Reverse-Engineering (AI) | — | *Pending manual/agent run* | See [`challenges.md`](./data/games/threejs/orbital-dodge/v1-default/challenges.md) & [`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md) |
+| [`morluto/rea`](https://github.com/morluto/rea) / Clean-Room AI | Assisted Reverse-Engineering (static) | — | **C2 blocked; C1/C3/C4 partial** *(VM formulas held; module-level tables leaked)* | See [`challenges.md`](./data/games/threejs/orbital-dodge/v1-default/challenges.md) & [`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md) |
 
 > **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).
 
