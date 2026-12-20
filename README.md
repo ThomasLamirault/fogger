@@ -4,6 +4,10 @@
 
 **Fogger** is a game-oriented multi-language obfuscator designed to make reverse-engineering hard **without destroying 60/120 FPS frame budgets**.
 
+<p align="center">
+  <img src="./docs/assets/fogger-pipeline-anim.svg" alt="Fogger functional pipeline animation: hot 60 FPS pass-through, standard AST fog, critical VM vault, and attackers bouncing off" width="100%" />
+</p>
+
 ---
 
 ## Usage
@@ -102,6 +106,14 @@ export default defineConfig({
 ## Resistance Report (Alpha Evaluation Data)
 
 Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./examples/games/threejs/orbital-dodge) (600-instance `InstancedMesh` hot loop, custom GLSL `ShaderMaterial`, 3 `critical` anti-cheat targets). Full artifacts live in [`data/games/threejs/orbital-dodge/v1-default/`](./data/games/threejs/orbital-dodge/v1-default/).
+
+<p align="center">
+  <img src="./docs/assets/chart-perf-vs-protection.svg" alt="60 FPS frame budget impact (+0.013 ms) vs static secret leak reduction from Baseline to Fogger v2" width="100%" />
+</p>
+
+<p align="center">
+  <img src="./docs/assets/chart-rea-explosion.svg" alt="morluto/rea static analysis complexity explosion: Baseline vs Fogger v2" width="100%" />
+</p>
 
 ### Build & Protection Metrics (`v1-default`, Seed `4f626974616c446f64676532303236ff`)
 

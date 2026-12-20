@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300" role="img" aria-label="Fogger FPS Frame Budget vs Reverse-Engineering Leakage Reduction">
+  <defs>
+    <linearGradient id="bgPerf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b18"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <style>
+      text { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .heading { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="900" height="300" rx="14" fill="url(#bgPerf)" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- LEFT PANEL: 60 FPS Budget Impact -->
+  <rect x="20" y="20" width="420" height="260" rx="10" fill="#0b1224" stroke="#334155" stroke-width="1.2"/>
+  <text x="38" y="46" fill="#f8fafc" font-size="14" class="heading">60 FPS Frame Budget (Playwright WebGL)</text>
+  <text x="38" y="64" fill="#94a3b8" font-size="10">120 frames · 600 InstancedMesh + GLSL shader · 0 WebGL errors</text>
+
+  <!-- 60 FPS Budget Bar (16.67ms) -->
+  <text x="38" y="96" fill="#cbd5e1" font-size="10.5">60 FPS Frame Budget (16.67 ms)</text>
+  <rect x="38" y="104" width="380" height="18" rx="4" fill="#1e293b" stroke="#334155"/>
+  <rect x="38" y="104" width="380" height="18" rx="4" fill="#22c55e" fill-opacity="0.18"/>
+  <text x="410" y="117" fill="#86efac" font-size="9.5" text-anchor="end">16.670 ms</text>
+
+  <!-- Baseline vs Obfuscated zoomed view (0..0.10ms scale -> 380px) -->
+  <text x="38" y="150" fill="#94a3b8" font-size="10">Zoomed JS + WebGL Tick Time (scale: 0.00 → 0.10 ms):</text>
+
+  <text x="38" y="176" fill="#cbd5e1" font-size="10.5">Baseline</text>
+  <rect x="130" y="164" width="182" height="16" rx="4" fill="#475569"/>
+  <text x="320" y="176" fill="#e2e8f0" font-size="10">0.048 ms</text>
+
+  <text x="38" y="206" fill="#4ade80" font-size="10.5" font-weight="bold">Fogger v2</text>
+  <rect x="130" y="194" width="182" height="16" rx="4" fill="#22c55e"/>
+  <rect x="312" y="194" width="52" height="16" rx="3" fill="#38bdf8"/>
+  <text x="372" y="206" fill="#38bdf8" font-size="10" font-weight="bold">0.062 ms</text>
+
+  <!-- Delta Callout -->
+  <rect x="38" y="228" width="380" height="36" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.6"/>
+  <text x="52" y="250" fill="#4ade80" font-size="11" font-weight="bold">Delta: +0.013 ms/frame</text>
+  <text x="404" y="250" fill="#bbf7d0" font-size="10" text-anchor="end">&lt; 0.08% of 60 FPS budget</text>
+
+  <!-- RIGHT PANEL: Secret Leak Reduction Across Hardening Iterations -->
+  <rect x="460" y="20" width="420" height="260" rx="10" fill="#0b1224" stroke="#334155" stroke-width="1.2"/>
+  <text x="478" y="46" fill="#f8fafc" font-size="14" class="heading">Static Secret Leaks (Baseline → v1.1 → v2)</text>
+  <text x="478" y="64" fill="#94a3b8" font-size="10">Clean-Room AI Static Challenges (C1–C4) &amp; 23 Auto Markers</text>
+
+  <!-- Axis baseline y=218, max bar height=110 (4 challenges) -->
+  <line x1="490" y1="218" x2="856" y2="218" stroke="#334155" stroke-width="1.2"/>
+
+  <!-- Column 1: Baseline (4/4 challenges leaked, 23/23 markers) -->
+  <rect x="515" y="108" width="66" height="110" rx="5" fill="#f43f5e"/>
+  <text x="548" y="100" fill="#fda4af" font-size="11" font-weight="bold" text-anchor="middle">4 / 4</text>
+  <text x="548" y="168" fill="#ffffff" font-size="9.5" font-weight="bold" text-anchor="middle">23/23</text>
+  <text x="548" y="180" fill="#ffe4e6" font-size="8.5" text-anchor="middle">markers</text>
+  <text x="548" y="236" fill="#cbd5e1" font-size="10.5" text-anchor="middle">Baseline</text>
+  <text x="548" y="250" fill="#94a3b8" font-size="9" text-anchor="middle">(plaintext)</text>
+
+  <!-- Column 2: Fogger v1.1 (3/4 partial leaks via module tables, 0/17 auto markers) -->
+  <rect x="640" y="136" width="66" height="82" rx="5" fill="#f59e0b"/>
+  <text x="673" y="128" fill="#fde68a" font-size="11" font-weight="bold" text-anchor="middle">3 / 4*</text>
+  <text x="673" y="176" fill="#0f172a" font-size="9.5" font-weight="bold" text-anchor="middle">0/17</text>
+  <text x="673" y="188" fill="#451a03" font-size="8.5" text-anchor="middle">auto</text>
+  <text x="673" y="236" fill="#fbbf24" font-size="10.5" text-anchor="middle">Fogger v1.1</text>
+  <text x="673" y="250" fill="#94a3b8" font-size="9" text-anchor="middle">(Round 1)</text>
+
+  <!-- Column 3: Fogger v2 (0/4 secrets/formulas/GLSL, 0/23 auto markers!) -->
+  <rect x="765" y="210" width="66" height="8" rx="3" fill="#22c55e"/>
+  <text x="798" y="198" fill="#4ade80" font-size="12" font-weight="bold" text-anchor="middle">0 / 4</text>
+  <text x="798" y="182" fill="#86efac" font-size="9.5" text-anchor="middle">0/23 auto</text>
+  <text x="798" y="236" fill="#4ade80" font-size="10.5" font-weight="bold" text-anchor="middle">Fogger v2</text>
+  <text x="798" y="250" fill="#86efac" font-size="9" text-anchor="middle">(Round 2)</text>
+
+  <text x="478" y="272" fill="#64748b" font-size="8.5">*Round 1 leaked module-level tables (C1/C3/C4); v2 sealed all secrets inside encrypted VMs.</text>
+</svg>

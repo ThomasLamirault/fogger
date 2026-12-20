@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" role="img" aria-label="morluto/rea static analysis complexity explosion: Baseline vs Fogger v2">
+  <defs>
+    <linearGradient id="bgChart" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b18"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="fogBar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <style>
+      text { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .heading { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="900" height="340" rx="14" fill="url(#bgChart)" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Title & Legend -->
+  <text x="26" y="34" fill="#f8fafc" font-size="16" class="heading">morluto/rea (rea-agents@7.2.0) — Baseline vs Fogger v2</text>
+  <text x="26" y="52" fill="#94a3b8" font-size="11">Measured on orbital-dodge game chunk (normalized per metric scale, multiplier shown on right)</text>
+
+  <rect x="665" y="22" width="12" height="12" rx="3" fill="#475569"/>
+  <text x="683" y="32" fill="#cbd5e1" font-size="11">Baseline</text>
+  <rect x="760" y="22" width="12" height="12" rx="3" fill="url(#fogBar)"/>
+  <text x="778" y="32" fill="#f8fafc" font-size="11">Fogger v2</text>
+
+  <!-- Gridlines for bar area x=210..770 (width 560) -->
+  <line x1="210" y1="70" x2="210" y2="275" stroke="#334155" stroke-width="1"/>
+  <line x1="350" y1="70" x2="350" y2="275" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>
+  <line x1="490" y1="70" x2="490" y2="275" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>
+  <line x1="630" y1="70" x2="630" y2="275" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>
+  <line x1="770" y1="70" x2="770" y2="275" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 4"/>
+
+  <!-- Row 1: Visited AST Nodes (1693 vs 9874 = 5.83x; scale max=9874 -> 560px) -->
+  <text x="198" y="89" fill="#e2e8f0" font-size="11" text-anchor="end">Visited AST Nodes</text>
+  <rect x="210" y="75" width="96" height="11" rx="3" fill="#475569"/>
+  <text x="312" y="84" fill="#94a3b8" font-size="9.5">1,693</text>
+  <rect x="210" y="89" width="560" height="13" rx="3" fill="url(#fogBar)"/>
+  <text x="780" y="99" fill="#38bdf8" font-size="11" font-weight="bold">9,874 (5.83x)</text>
+
+  <!-- Row 2: Semantic Unknowns (999 vs 4199 = 4.20x; scale max=4199 -> 500px) -->
+  <text x="198" y="129" fill="#e2e8f0" font-size="11" text-anchor="end">Semantic Unknowns</text>
+  <rect x="210" y="115" width="119" height="11" rx="3" fill="#475569"/>
+  <text x="335" y="124" fill="#94a3b8" font-size="9.5">999</text>
+  <rect x="210" y="129" width="500" height="13" rx="3" fill="url(#fogBar)"/>
+  <text x="780" y="139" fill="#38bdf8" font-size="11" font-weight="bold">4,199 (4.20x)</text>
+
+  <!-- Row 3: Data-Flow Unknowns (770 vs 2896 = 3.76x; scale max=2896 -> 470px) -->
+  <text x="198" y="169" fill="#e2e8f0" font-size="11" text-anchor="end">Data-Flow Unknowns</text>
+  <rect x="210" y="155" width="125" height="11" rx="3" fill="#475569"/>
+  <text x="341" y="164" fill="#94a3b8" font-size="9.5">770</text>
+  <rect x="210" y="169" width="470" height="13" rx="3" fill="url(#fogBar)"/>
+  <text x="780" y="179" fill="#38bdf8" font-size="11" font-weight="bold">2,896 (3.76x)</text>
+
+  <!-- Row 4: Object-Flow Unknowns (159 vs 1034 = 6.50x; scale max=1034 -> 530px) -->
+  <text x="198" y="209" fill="#e2e8f0" font-size="11" text-anchor="end">Object-Flow Unknowns</text>
+  <rect x="210" y="195" width="81" height="11" rx="3" fill="#475569"/>
+  <text x="297" y="204" fill="#94a3b8" font-size="9.5">159</text>
+  <rect x="210" y="209" width="530" height="13" rx="3" fill="url(#fogBar)"/>
+  <text x="780" y="219" fill="#c084fc" font-size="11" font-weight="bold">1,034 (6.50x)</text>
+
+  <!-- Row 5: Closure Relations (84 vs 702 = 8.36x; scale max=702 -> 550px) -->
+  <text x="198" y="249" fill="#e2e8f0" font-size="11" text-anchor="end">Closure Relations</text>
+  <rect x="210" y="235" width="66" height="11" rx="3" fill="#475569"/>
+  <text x="282" y="244" fill="#94a3b8" font-size="9.5">84</text>
+  <rect x="210" y="249" width="550" height="13" rx="3" fill="url(#fogBar)"/>
+  <text x="780" y="259" fill="#e879f9" font-size="11" font-weight="bold">702 (8.36x)</text>
+
+  <!-- Bottom Evidence Size Callout -->
+  <rect x="24" y="286" width="852" height="38" rx="8" fill="#111c36" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="1.2"/>
+  <text x="42" y="309" fill="#f8fafc" font-size="11.5" font-weight="bold">REA Evidence JSON:</text>
+  <text x="184" y="309" fill="#94a3b8" font-size="11.5">2.77 MB (~922k tok)</text>
+  <text x="330" y="309" fill="#38bdf8" font-size="12" font-weight="bold">→</text>
+  <text x="352" y="309" fill="#e879f9" font-size="11.5" font-weight="bold">14.90 MB (~4.97M tokens = 454x agent 32 KB budget)</text>
+  <text x="858" y="309" fill="#4ade80" font-size="11.5" font-weight="bold" text-anchor="end">0 secret leaks</text>
+</svg>
