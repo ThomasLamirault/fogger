@@ -5,6 +5,8 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import { type SeededPrng } from "../prng.js";
+import { runMbaConstantsPass } from "./mba-constants.js";
+import { runOpaquePredicatesPass } from "./opaque-predicates.js";
 import type { SymbolEntry, Tier, VmFallback } from "../types.js";
 
 export class VmUnsupportedError extends Error {
@@ -83,6 +85,8 @@ interface VmEncodingConfig {
   unOpMap: Record<UnOp, number>;
   opMaskInit: number;
   opMaskStride: number;
+  hdrMask0: number;
+  hdrMask1: number;
   hashInit: number;
   hashPrime: number;
 }
@@ -887,14 +891,139 @@ class FunctionCompiler {
   }
 }
 
+function encodeCharCodeExpr(str: string, mask: number): string {
+  const args = Array.from(str, (ch) => `(${ch.charCodeAt(0) ^ mask} ^ ${mask})`).join(",");
+  return `String.fromCharCode(${args})`;
+}
+
+const ARRAY_MUTATORS = new Set([
+  "push",
+  "pop",
+  "splice",
+  "sort",
+  "reverse",
+  "shift",
+  "unshift",
+  "fill",
+  "copyWithin",
+]);
+
+function isPureLiteral(node: t.Node | null | undefined): boolean {
+  if (!node) return false;
+  if (
+    t.isStringLiteral(node) ||
+    t.isNumericLiteral(node) ||
+    t.isBooleanLiteral(node) ||
+    t.isNullLiteral(node)
+  ) {
+    return true;
+  }
+  if (t.isUnaryExpression(node) && (node.operator === "-" || node.operator === "+")) {
+    return t.isNumericLiteral(node.argument);
+  }
+  return false;
+}
+
+function isPureConstInitializer(node: t.Node | null | undefined): boolean {
+  if (isPureLiteral(node)) return true;
+  if (t.isArrayExpression(node)) {
+    return node.elements.every((el) => el !== null && isPureLiteral(el));
+  }
+  return false;
+}
+
+/**
+ * Inlines non-exported module-level pure `const` literals and immutable literal arrays
+ * referenced exclusively by `critical` functions into those functions before VM compilation,
+ * ensuring secret strings and round tables live solely inside encrypted VM bytecode.
+ */
+function inlineCriticalModuleConstants(
+  ast: t.File,
+  candidateFnNodes: ReadonlySet<t.Node>
+): void {
+  const exportedNames = new Set<string>();
+  traverse(ast, {
+    ExportNamedDeclaration(path) {
+      if (path.node.declaration && t.isVariableDeclaration(path.node.declaration)) {
+        for (const d of path.node.declaration.declarations) {
+          if (t.isIdentifier(d.id)) exportedNames.add(d.id.name);
+        }
+      }
+      for (const spec of path.node.specifiers) {
+        if (t.isExportSpecifier(spec)) exportedNames.add(spec.local.name);
+      }
+    },
+    ExportDefaultDeclaration(path) {
+      if (t.isIdentifier(path.node.declaration)) {
+        exportedNames.add(path.node.declaration.name);
+      }
+    },
+  });
+
+  traverse(ast, {
+    Program(programPath) {
+      for (const [name, binding] of Object.entries(programPath.scope.bindings)) {
+        if (exportedNames.has(name)) continue;
+        if (binding.kind !== "const" || !binding.constant) continue;
+        if (!binding.path.isVariableDeclarator()) continue;
+        const init = binding.path.node.init;
+        if (!init || !isPureConstInitializer(init)) continue;
+        if (binding.referencePaths.length === 0) continue;
+
+        const isArray = t.isArrayExpression(init);
+        let allSafeInCritical = true;
+        for (const refPath of binding.referencePaths) {
+          let insideCritical = false;
+          let cur: NodePath | null = refPath.parentPath;
+          while (cur) {
+            if (candidateFnNodes.has(cur.node)) {
+              insideCritical = true;
+              break;
+            }
+            cur = cur.parentPath;
+          }
+          if (!insideCritical) {
+            allSafeInCritical = false;
+            break;
+          }
+          if (isArray && refPath.parentPath?.isMemberExpression() && refPath.parentPath.node.object === refPath.node) {
+            const mp = refPath.parentPath;
+            if (
+              mp.parentPath?.isAssignmentExpression() && mp.parentPath.node.left === mp.node ||
+              mp.parentPath?.isUpdateExpression()
+            ) {
+              allSafeInCritical = false;
+              break;
+            }
+            if (
+              !mp.node.computed &&
+              t.isIdentifier(mp.node.property) &&
+              ARRAY_MUTATORS.has(mp.node.property.name)
+            ) {
+              allSafeInCritical = false;
+              break;
+            }
+          }
+        }
+
+        if (!allSafeInCritical) continue;
+
+        for (const refPath of binding.referencePaths) {
+          refPath.replaceWith(t.cloneNode(init, true));
+        }
+        binding.path.remove();
+      }
+    },
+  });
+}
+
 function serializeAndEncryptPayload(
   numLocals: number,
   consts: Array<number | string | boolean | null | undefined>,
   bytecode: Uint8Array,
   xorInit: number,
   stride: number,
-  hashInit: number,
-  hashPrime: number
+  enc: VmEncodingConfig
 ): string {
   const chunks: number[] = [];
   const pushU16 = (v: number) => chunks.push((v >>> 8) & 0xff, v & 0xff);
@@ -930,7 +1059,7 @@ function serializeAndEncryptPayload(
   for (let i = 0; i < bytecode.length; i++) chunks.push(bytecode[i]);
 
   const body = new Uint8Array(chunks);
-  const checksum = computeSeededHash(body, hashInit, hashPrime);
+  const checksum = computeSeededHash(body, enc.hashInit, enc.hashPrime);
 
   const plain = new Uint8Array(4 + body.length);
   plain[0] = (checksum >>> 24) & 0xff;
@@ -939,12 +1068,14 @@ function serializeAndEncryptPayload(
   plain[3] = checksum & 0xff;
   plain.set(body, 4);
 
-  // CBC-feedback rolling stream encryption: any single bit flip cascades across all subsequent bytes
-  const encrypted = new Uint8Array(plain.length);
+  // Pack masked (xorInit, stride) inside a 2-byte payload header + CBC-feedback ciphertext
+  const encrypted = new Uint8Array(2 + plain.length);
+  encrypted[0] = (xorInit ^ enc.hdrMask0) & 0xff;
+  encrypted[1] = (stride ^ enc.hdrMask1) & 0xff;
   let state = xorInit & 0xff;
   for (let i = 0; i < plain.length; i++) {
     const pByte = plain[i];
-    encrypted[i] = pByte ^ state;
+    encrypted[2 + i] = pByte ^ state;
     state = (Math.imul(state ^ pByte, stride) + (i & 31) + 1) & 0xff;
   }
 
@@ -954,14 +1085,15 @@ function serializeAndEncryptPayload(
 function buildVmInterpreterAst(
   vmIdent: string,
   enc: VmEncodingConfig,
-  prng: SeededPrng
+  prng: SeededPrng,
+  outerProtectedIds: Set<string>
 ): t.Statement[] {
   // Randomize every interpreter-internal variable name so no static VM signature exists
   const pPayload = prng.ident("_0x");
-  const pInit = prng.ident("_0x");
-  const pStride = prng.ident("_0x");
   const pEnv = prng.ident("_0x");
   const pArgs = prng.ident("_0x");
+  const vInit = prng.ident("_0x");
+  const vStride = prng.ident("_0x");
   const vRaw = prng.ident("_0x");
   const vBin = prng.ident("_0x");
   const vBuf = prng.ident("_0x");
@@ -1001,6 +1133,11 @@ function buildVmInterpreterAst(
   const vVal = prng.ident("_0x");
   const vFn = prng.ident("_0x");
   const vTgt = prng.ident("_0x");
+
+  const strB64 = encodeCharCodeExpr("base64", prng.int(17, 113));
+  const strUtf8 = encodeCharCodeExpr("utf8", prng.int(17, 113));
+  const strChk = encodeCharCodeExpr("E_CHK", prng.int(17, 113));
+  const strOp = encodeCharCodeExpr("E_OP", prng.int(17, 113));
 
   const binCaseEntries: Array<{ code: number; expr: string }> = [
     { code: enc.binOpMap["+"], expr: `${vA}+${vB}` },
@@ -1114,21 +1251,23 @@ function buildVmInterpreterAst(
   const hPrimeMasked = (enc.hashPrime ^ hMask) >>> 0;
 
   const code = `
-    function ${vmIdent}(${pPayload}, ${pInit}, ${pStride}, ${pEnv}, ${pArgs}) {
+    function ${vmIdent}(${pPayload}, ${pEnv}, ${pArgs}) {
       let ${vRaw};
       if (typeof Buffer !== "undefined") {
-        ${vRaw} = Buffer.from(${pPayload}, "base64");
+        ${vRaw} = Buffer.from(${pPayload}, ${strB64});
       } else {
         const ${vBin} = atob(${pPayload});
         ${vRaw} = new Uint8Array(${vBin}.length);
         for (let ${vI} = 0; ${vI} < ${vBin}.length; ${vI}++) ${vRaw}[${vI}] = ${vBin}.charCodeAt(${vI});
       }
-      const ${vBuf} = new Uint8Array(${vRaw}.length);
-      let ${vKs} = ${pInit} & 255;
-      for (let ${vI} = 0; ${vI} < ${vRaw}.length; ${vI}++) {
-        const ${vByte} = ${vRaw}[${vI}] ^ ${vKs};
+      const ${vInit} = (${vRaw}[0] ^ ${enc.hdrMask0}) & 255;
+      const ${vStride} = (${vRaw}[1] ^ ${enc.hdrMask1}) & 255;
+      const ${vBuf} = new Uint8Array(${vRaw}.length - 2);
+      let ${vKs} = ${vInit} & 255;
+      for (let ${vI} = 0; ${vI} < ${vBuf}.length; ${vI}++) {
+        const ${vByte} = ${vRaw}[${vI} + 2] ^ ${vKs};
         ${vBuf}[${vI}] = ${vByte};
-        ${vKs} = (Math.imul(${vKs} ^ ${vByte}, ${pStride}) + (${vI} & 31) + 1) & 255;
+        ${vKs} = (Math.imul(${vKs} ^ ${vByte}, ${vStride}) + (${vI} & 31) + 1) & 255;
       }
       const ${vExp} = (((${vBuf}[0] << 24) | (${vBuf}[1] << 16) | (${vBuf}[2] << 8) | ${vBuf}[3]) >>> 0);
       let ${vHash} = (${hInitMasked} ^ ${hMask}) >>> 0;
@@ -1138,7 +1277,7 @@ function buildVmInterpreterAst(
         ${vHash} = Math.imul(${vHash}, ${vN});
       }
       if ((${vHash} >>> 0) !== ${vExp}) {
-        throw new Error("E_CHK");
+        throw new Error(${strChk});
       }
       let ${vPos} = 4;
       const ${vU16} = () => { const ${vVal} = (${vBuf}[${vPos}] << 8) | ${vBuf}[${vPos} + 1]; ${vPos} += 2; return ${vVal}; };
@@ -1158,7 +1297,7 @@ function buildVmInterpreterAst(
           const ${vLen} = ${vU16}();
           const ${vSlice} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vLen});
           ${vPos} += ${vLen};
-          ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString("utf8");
+          ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString(${strUtf8});
         }
       }
       const ${vCl} = ${vU16}();
@@ -1175,7 +1314,7 @@ function buildVmInterpreterAst(
           ${vPc}++;
           switch (${vOp}) {
             ${shuffledCases}
-            default: throw new Error("E_OP");
+            default: throw new Error(${strOp});
           }
         } catch (${vErr}) {
           if (${vTs}.length > 0) {
@@ -1192,7 +1331,16 @@ function buildVmInterpreterAst(
     }
   `;
 
-  return parse(code, { sourceType: "module" }).program.body;
+  // Self-obfuscate the VM interpreter itself with polymorphic MBA constants + opaque predicates
+  const vmAst = parse(code, { sourceType: "module" });
+  const vmTierMap: TierMap = { fileTier: "standard", nodeTiers: new WeakMap() };
+  const vmProtected = new Set<string>();
+  runMbaConstantsPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]));
+  runOpaquePredicatesPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]));
+  for (const id of vmProtected) {
+    outerProtectedIds.add(id);
+  }
+  return vmAst.program.body;
 }
 
 export interface VmPassResult {
@@ -1250,6 +1398,8 @@ export function runVmBytecodePass(
     unOpMap,
     opMaskInit: prng.int(17, 241),
     opMaskStride: prng.int(3, 61) | 1,
+    hdrMask0: prng.int(17, 241),
+    hdrMask1: prng.int(17, 241),
     hashInit: (prng.nextUint32() | 1) >>> 0,
     hashPrime: (prng.nextUint32() | 1) >>> 0,
   };
@@ -1283,6 +1433,11 @@ export function runVmBytecodePass(
     },
   });
 
+  // Inline critical-only module constants into candidate functions BEFORE compiling to VM bytecode
+  if (candidates.length > 0) {
+    inlineCriticalModuleConstants(ast, new Set(candidates.map((c) => c.path.node)));
+  }
+
   for (const { path, fnName } of candidates) {
     const compiler = new FunctionCompiler(enc, fnName);
     let compiled;
@@ -1305,8 +1460,7 @@ export function runVmBytecodePass(
       compiled.bytecode,
       xorInit,
       stride,
-      enc.hashInit,
-      enc.hashPrime
+      enc
     );
 
     const envArray = t.arrayExpression(
@@ -1333,10 +1487,9 @@ export function runVmBytecodePass(
     }
     path.node.params = newParams;
 
+    // Only 3 args: (payloadB64, envArray, argsArray) — xorInit and stride are packed in the encrypted header
     const callVm = t.callExpression(t.identifier(vmIdent), [
       t.stringLiteral(payloadB64),
-      t.numericLiteral(xorInit),
-      t.numericLiteral(stride),
       envArray,
       t.arrayExpression(argIdents),
     ]);
@@ -1355,7 +1508,7 @@ export function runVmBytecodePass(
 
   if (virtualizedFunctions > 0) {
     protectedIds.add(vmIdent);
-    const vmRuntime = buildVmInterpreterAst(vmIdent, enc, prng);
+    const vmRuntime = buildVmInterpreterAst(vmIdent, enc, prng, protectedIds);
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }
 

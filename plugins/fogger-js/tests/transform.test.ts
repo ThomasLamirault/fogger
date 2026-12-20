@@ -12,20 +12,20 @@ function makePlan(overrides: Partial<ExecutionPlan> = {}): ExecutionPlan {
     vm_fallback: "error",
     passes_by_tier: {
       skip: [],
-      hot: ["mangle"],
+      hot: ["mangle-properties", "mangle"],
       standard: [
         "glsl-protect",
         "string-encrypt",
         "mba-constants",
         "opaque-predicates",
         "cff-light",
+        "mangle-properties",
         "mangle",
       ],
       critical: [
         "glsl-protect",
-        "string-encrypt",
-        "mba-constants",
         "vm-bytecode",
+        "mangle-properties",
         "mangle",
       ],
     },
@@ -290,5 +290,87 @@ describe("fogger-js transformModule seam", () => {
       expect(obfA.secretCalc(a, b)).toBe(orig.secretCalc(a, b));
       expect(obfB.secretCalc(a, b)).toBe(orig.secretCalc(a, b));
     }
+  });
+
+  it("inlines critical module constants into the encrypted VM pool, hides VM header keys, and obfuscates the VM interpreter itself", async () => {
+    const source = `
+      const ROUNDS = [19, 43, 71, 107];
+      const PEPPER = "ORB_V1_SEAL";
+
+      /* @fogger:critical */
+      export function sealedHash(score, hits) {
+        let acc = (score * 37) ^ 0x4b7f;
+        for (let i = 0; i < ROUNDS.length; i++) {
+          acc = ((acc + ROUNDS[i] * (hits + 3)) ^ (score + i)) | 0;
+        }
+        return PEPPER + "-" + (acc >>> 0).toString(16);
+      }
+    `;
+
+    const res = transformModule(source, "src/sealed.js", makePlan(), "critical");
+
+    expect(res.metrics.virtualized_functions).toBe(1);
+    // No module-level string table or hoisted secret constants outside the VM
+    expect(res.metrics.encrypted_strings).toBe(0);
+    expect(res.code).not.toContain("ORB_V1_SEAL");
+    expect(res.code).not.toMatch(/\b107\b/);
+    expect(res.code).not.toContain("_$s");
+    // VM call site takes only 3 args (payload, env, args) — no plaintext key/stride literals
+    expect(res.code).toMatch(/return _\$vm[a-f0-9]+\("[^"]+",\[\],\[[^\]]*\]\)/);
+    // VM interpreter itself must be obfuscated (MBA key array + opaque predicate, no plaintext "E_CHK" or "base64")
+    expect(res.code).not.toContain('"E_CHK"');
+    expect(res.code).not.toContain('"base64"');
+    expect(res.code).toContain("_$k");
+    expect(res.code).toContain("_$p");
+
+    const orig = await evalExports<{ sealedHash: (s: number, h: number) => string }>(source);
+    const obf = await evalExports<{ sealedHash: (s: number, h: number) => string }>(res.code);
+    for (const [s, h] of [
+      [0, 0],
+      [730, 2],
+      [99999, 11],
+    ]) {
+      expect(obf.sealedHash(s, h)).toBe(orig.sealedHash(s, h));
+    }
+  });
+
+  it("deterministically mangles opted-in internal game properties across separate modules without breaking external keys", async () => {
+    const plan = makePlan({
+      mangle_properties: ["scoreSignature", "sessionToken", "shield"],
+    });
+
+    const modASrc = `
+      export function createState(val) {
+        return {
+          scoreSignature: "SIG-" + val,
+          sessionToken: "TOK-" + val,
+          shield: val * 2,
+          publicTag: "KEEP_ME",
+        };
+      }
+    `;
+    const modBSrc = `
+      /* @fogger:hot */
+      export function readState(st) {
+        return st.scoreSignature + "|" + st.sessionToken + "|" + st.shield + "|" + st.publicTag;
+      }
+    `;
+
+    const resA = transformModule(modASrc, "src/a.js", plan, "standard");
+    const resB = transformModule(modBSrc, "src/b.js", plan, "hot");
+
+    for (const prop of ["scoreSignature", "sessionToken", "shield"]) {
+      expect(resA.code).not.toContain(prop);
+      expect(resB.code).not.toContain(prop);
+    }
+    expect(resA.code).toContain("publicTag");
+    expect(resB.code).toContain("publicTag");
+    expect(resA.symbol_map.some((s) => s.kind === "property" && s.original === "scoreSignature")).toBe(true);
+
+    const modA = await evalExports<{ createState: (v: number) => Record<string, unknown> }>(resA.code);
+    const modB = await evalExports<{ readState: (s: Record<string, unknown>) => string }>(resB.code);
+
+    const state = modA.createState(21);
+    expect(modB.readState(state)).toBe("SIG-21|TOK-21|42|KEEP_ME");
   });
 });

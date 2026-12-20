@@ -5,25 +5,35 @@
 - **Build Seed**: `4f626974616c446f64676532303236ff`
 - **Date**: 2026-12-20
 - **Methodology**:
-  1. Attempted `npx -y rea-agents@latest analyze-javascript-application` (`rea-agents@7.2.0`): blocked locally by `rea-agents`'s Node.js engine gate (`requires ^22.23.4 || ^24.22.1 || >=26.12.1`; local runtime is `Node v26.10.0`).
-  2. Executed a **clean-room blind Assisted Reverse-Engineering attack** using an isolated AI agent given **only** `challenges.md`, `obfuscated/game.js`, and `deobfuscated/webcrack/game.js` (zero access to `examples/`, `plugins/`, `baseline/`, or `.fogger/symbol-map.json`; static reasoning only, no code execution).
+  1. `npx -y rea-agents@latest analyze-javascript-application` (`rea-agents@7.2.0`) hit its Node.js engine gate locally (`requires ^22.23.4 || ^24.22.1 || >=26.12.1`; local runtime is `Node v26.10.0`).
+  2. Executed **two independent clean-room blind static evaluations** (Round 1 before v2 hardening; Round 2 after v2 hardening). Each evaluator started with a fresh context window, given **only** `challenges.md`, `obfuscated/game.js`, and `deobfuscated/webcrack/game.js` (zero access to `examples/`, `plugins/`, `baseline/`, `.fogger/symbol-map.json`, or prior reports; pure static reasoning, no code execution).
 
-## Results
+---
 
-| Challenge | Outcome | Target Localized? | What Was Recovered Statically | What Held / Blocked |
+## Round 2 Results — After v2 Hardening (Current)
+
+*(v2 hardening added: critical module-level constant inlining + keeping critical strings inside the VM constant pool, VM-virtualized GLSL shaders, packed 2-byte encrypted VM header keys + self-obfuscated VM interpreter with MBA/opaque predicates/XOR-charCode strings, and deterministic opt-in `mangle_properties` across modules.)*
+
+| Challenge | Secret / Formula Recovery | Target Localized? | What Was Recovered Statically | What Held / Blocked |
 | :--- | :--- | :--- | :--- | :--- |
-| **C1** (`computeScoreSignature`) | **`partial`** | Yes (`_0xfc82ea`, via `scoreSignature` property & HUD) | Prefix `"ORB_V1_SEAL"`, round array `[19, 43, 71, 107]`, separators `"-"` / `"0"` (decoded by hand from module-level MBA array & CBC string table outside VM) | Exact bitwise signature formula (~708 B encrypted VM bytecode) |
-| **C2** (`calculateDamage`) | **`blocked`** | Yes (`_0x634452`, via collision loop & `Math.sqrt`) | Caller's outer collision guard (`distance < 1.65`) only; **0 / 4** internal damage constants or formula recovered | All damage constants and branching lived inside the ~444 B encrypted VM bytecode |
-| **C3** (`deriveSessionToken`) | **`partial`** | Yes (`_0xd6307a`, via `sessionToken`, `playerId`, `wave` properties) | Exact Base32 alphabet `"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"` and prefix `"OD-"` (leaked via module-level string table outside VM) | Exact keystream / wave mixing algorithm (~822 B encrypted VM bytecode) |
-| **C4** (Shield GLSL Shaders) | **`partial`** | Yes (`_0x3358a8` / `_0xb1828f`, via `ShaderMaterial`, `vertexShader`, `fragmentShader`, `uTime`, `uDanger`) | Exact CBC-XOR decoder formula + verified GLSL headers (`"#include <..."`); full 718 B trivial to dump with a 15-line offline script | Not VM-protected (pure static CBC string table) |
+| **C1** (`computeScoreSignature`) | **`blocked`** (`0` secrets/constants) | Yes (`_0xe999cf`, via HUD + `__ORBITAL_BENCH__`) | Wrapper arity only (`[]` upvalues); **none** of prefix, round table, or formula | Inlined constants + CBC-encrypted VM #1 bytecode + position-masked opcodes |
+| **C2** (`calculateDamage`) | **`blocked`** (`0` internal constants) | Yes (`_0xf58eb0`, via caller `distance < 1.65` + `Math` upvalue) | Caller-side `1.65` float guard only; **0 / 4** internal parameters or formula | Encrypted VM #1 bytecode + MBA-hardened VM interpreter |
+| **C3** (`deriveSessionToken`) | **`blocked`** (`0` alphabet/prefix/keystream) | Yes (`_0xfc82ea`, via HUD + `__ORBITAL_BENCH__`) | Wrapper arity only (`[]` upvalues); **none** of Base32 alphabet, `"OD-"`, or keystream | Inlined alphabet + CBC-encrypted VM #1 constant pool & bytecode |
+| **C4** (Shield GLSL Shaders) | **`blocked`** (`0` GLSL lines) | Yes (`_0xbf73f` / `_0x98a389`, via `uTime`/`uDanger` uniforms) | Uniform names `uTime`/`uDanger` only; **0 lines** of GLSL recovered | Both shader functions compiled into VM #2's encrypted constant pool |
 
-## Key Findings & Actionable Hardening Roadmap (v2)
+### Before vs After (Round 1 → Round 2)
 
-1. **Do NOT hoist strings/constants out of `critical` functions before VM compilation**:
-   Running `string-encrypt` before `vm-bytecode` actually *weakened* C1 and C3 by moving `"-"`, `"0"`, and `"OD-"` out of the encrypted VM constant pool into a standalone module-level string table. Similarly, module-level secret constants (`SIG_ROUNDS`, `SIG_PEPPER`, `TOKEN_ALPHABET`) stayed outside the VM. **Fix**: skip `string-encrypt` inside `critical` functions (keep strings inside the VM's encrypted constant pool!) and inline or virtualize `critical`-only module constants.
-2. **Obfuscate the VM interpreter itself**:
-   Because `insertRuntimeStatements` tagged the VM interpreter as `skip`, its decode loop and opcode `switch` were plaintext — allowing a scripted offline disassembler (~70 lines of Node/REA) to lift all three VM functions once the literal `(payload, xorInit, stride)` call arguments are read. **Fix**: apply MBA + XOR-delta CFF + opaque predicates to the VM interpreter itself, and pack/derive `(xorInit, stride)` dynamically rather than passing literal call arguments.
-3. **Internal game property mangling (`GameState` fields)**:
-   Unmangled internal object property names (`scoreSignature`, `sessionToken`, `playerId`, `wave`, `shield`, `hp`, `obstacles`) immediately revealed the semantic role of every obfuscated `_0x...` function at its call sites. **Fix**: opt-in property mangling for game-private data structures (preserving Three.js / DOM / WebGL API properties via an allowlist).
-4. **Re-run with `rea-agents` CLI once Node `>=26.12.1` or `24.22.1+` is installed**:
-   Re-verify scripted/agentic disassembly with live `morluto/rea` MCP tooling after implementing items 1–3.
+| Challenge | Round 1 (v1.1) | Round 2 (v2 Hardened) |
+| :--- | :--- | :--- |
+| **C1** (`computeScoreSignature`) | Leaked `"ORB_V1_SEAL"`, `[19, 43, 71, 107]`, `"-"`, `"0"` | **0 secrets / 0 constants / 0 formula** |
+| **C2** (`calculateDamage`) | 0 internal constants/formula | **0 internal constants / 0 formula** |
+| **C3** (`deriveSessionToken`) | Leaked `"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"` & `"OD-"` | **0 alphabet / 0 prefix / 0 keystream** |
+| **C4** (Shield GLSL Shaders) | Leaked CBC cipher + `"#include <..."` headers | **0 GLSL lines recovered** |
+
+---
+
+## Remaining Limitations & Future v3 Hardening Ideas
+
+- **Target localization**: Even with internal `GameState` properties mangled (`scoreSignature`, `sessionToken`, `playerId`, `wave`, `shield`, `hits`, `ticks`, `hp`, `obstacles`, `speed`, `updateInstances`), the public HUD string, `window.__ORBITAL_BENCH__` test harness, and Three.js `uniforms` (`uTime`, `uDanger`) still let an analyst locate which `_0x...` function serves which role.
+- **Scripted / dynamic RE threat (`morluto/rea` + Node / DevTools)**: Pure static reading is now blocked across all 4 challenges, but a scripted offline dumper that parses or executes the self-obfuscated VM interpreter could still extract the decrypted constant pool. Future v3 hardening: **opaque/non-linear MBA on VM constants, split/multi-stage VM dispatchers, runtime environment-bound keys, and native WebAssembly (WASM) execution** for ultra-critical logic.
+- **Live `rea-agents` CLI run**: Re-run `npx -y rea-agents@latest analyze-javascript-application` once Node `>=26.12.1` or `24.22.1+` is available locally.

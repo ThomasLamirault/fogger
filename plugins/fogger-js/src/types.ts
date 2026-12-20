@@ -14,6 +14,7 @@ export interface ExecutionPlan {
   tier_rules: TierRule[];
   exclude: string[];
   vm_fallback: VmFallback;
+  mangle_properties?: string[];
   passes_by_tier: Record<Tier, string[]>;
   symbol_map_path: string | null;
 }
@@ -22,7 +23,7 @@ export interface SymbolEntry {
   original: string;
   obfuscated: string;
   file: string;
-  kind: "identifier" | "function" | "vm_function";
+  kind: "identifier" | "function" | "vm_function" | "property";
   tier: Tier;
 }
 

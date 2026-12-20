@@ -35,6 +35,8 @@ pub struct ExecutionPlan {
     pub tier_rules: Vec<TierRule>,
     pub exclude: Vec<String>,
     pub vm_fallback: VmFallback,
+    #[serde(default)]
+    pub mangle_properties: Vec<String>,
     pub passes_by_tier: BTreeMap<Tier, Vec<String>>,
     pub symbol_map_path: Option<String>,
 }

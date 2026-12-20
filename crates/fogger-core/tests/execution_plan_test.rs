@@ -9,6 +9,7 @@ exclude = ["node_modules/**", "dist/**"]
 
 [js]
 vm_fallback = "error"
+mangle_properties = ["scoreSignature", "sessionToken"]
 
 [[tiers]]
 pattern = "src/render/**"
@@ -32,6 +33,11 @@ fn builds_canonical_execution_plan_from_toml_and_resolves_tiers() {
     assert_eq!(plan.build_seed, "deadbeefcafebabe0123456789abcdef");
     assert_eq!(plan.default_tier, Tier::Standard);
     assert_eq!(plan.vm_fallback, VmFallback::Error);
+    assert_eq!(
+        plan.mangle_properties,
+        vec!["scoreSignature".to_string(), "sessionToken".to_string()]
+    );
+    assert!(!plan.passes_by_tier[&Tier::Critical].contains(&"string-encrypt".to_string()));
 
     assert_eq!(
         resolve_file_tier(&plan, "src/render/loop.ts").unwrap(),

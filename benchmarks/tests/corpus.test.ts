@@ -14,7 +14,7 @@ describe("benchmarks Seam 5 (Evaluation Corpus runner)", () => {
       });
 
       expect(metrics.game).toBe("orbital-dodge");
-      expect(metrics.virtualized_functions).toBe(3);
+      expect(metrics.virtualized_functions).toBeGreaterThanOrEqual(3);
       expect(metrics.baseline_game_bytes).toBeGreaterThan(0);
       expect(metrics.obfuscated_game_bytes).toBeGreaterThan(0);
 

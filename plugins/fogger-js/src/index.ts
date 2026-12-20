@@ -12,6 +12,7 @@ import { runMbaConstantsPass } from "./passes/mba-constants.js";
 import { runOpaquePredicatesPass } from "./passes/opaque-predicates.js";
 import { runCffPass } from "./passes/cff.js";
 import { runVmBytecodePass } from "./passes/vm-bytecode.js";
+import { runManglePropertiesPass } from "./passes/mangle-properties.js";
 import { runManglePass } from "./passes/mangle.js";
 import type { ExecutionPlan, SymbolEntry, Tier, TransformResult } from "./types.js";
 
@@ -108,6 +109,17 @@ export function transformModule(
     const targetTiers = tiersWithPass(plan, passName);
     if (passName === "glsl-protect") {
       encryptedShaders += runGlslProtectPass(ast, tierMap, targetTiers).protectedShaders;
+    } else if (passName === "mangle-properties") {
+      symbolMap.push(
+        ...runManglePropertiesPass(
+          ast,
+          filename,
+          tierMap,
+          plan.build_seed,
+          plan.mangle_properties ?? [],
+          targetTiers
+        )
+      );
     } else if (passName === "string-encrypt") {
       encryptedStrings += runStringEncryptPass(ast, tierMap, prng, protectedIds, targetTiers).encryptedStrings;
     } else if (passName === "mba-constants") {

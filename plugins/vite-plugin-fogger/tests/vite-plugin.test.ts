@@ -120,9 +120,10 @@ export function hotTick(a: number, b: number): number {
       // Secret string and literal magic constant must NOT appear in plaintext in the game chunk
       expect(gameCode).not.toContain("SEAL:");
       expect(gameCode).not.toContain("91823");
-      // VM integrity guard must have survived bundling (using cryptic error code, not leaking tool name)
-      expect(gameCode).toContain("E_CHK");
+      // VM integrity guard must have survived bundling without leaking plaintext "E_CHK" or tool name
+      expect(gameCode).not.toContain('"E_CHK"');
       expect(gameCode).not.toContain("Fogger VM");
+      expect(gameCode).toContain("String.fromCharCode");
       // Inline @fogger:hot Directive inside a standard .ts file must survive Vite TS transpilation
       // AND post-bundle chunk mangling must hide internal cross-module function names
       expect(gameCode).not.toContain("function verifySecretScore");

@@ -5,6 +5,21 @@ exclude = ["node_modules/**", "dist/**", "tests/**"]
 
 [js]
 vm_fallback = "error"
+mangle_properties = [
+  "scoreSignature",
+  "sessionToken",
+  "playerId",
+  "playerX",
+  "playerY",
+  "obstacles",
+  "shield",
+  "hits",
+  "ticks",
+  "wave",
+  "hp",
+  "speed",
+  "updateInstances",
+]
 
 [[tiers]]
 pattern = "src/render/**"
@@ -16,7 +31,7 @@ tier = "standard"
 
 [[tiers]]
 pattern = "src/shaders/**"
-tier = "standard"
+tier = "critical"
 
 [[tiers]]
 pattern = "src/anticheat/**"

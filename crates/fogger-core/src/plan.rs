@@ -9,11 +9,15 @@ pub fn default_passes_for_language(language: &str) -> BTreeMap<Tier, Vec<String>
     match language {
         "js" => {
             map.insert(Tier::Skip, vec![]);
-            map.insert(Tier::Hot, vec!["mangle".to_string()]);
+            map.insert(
+                Tier::Hot,
+                vec!["mangle-properties".to_string(), "mangle".to_string()],
+            );
             map.insert(
                 Tier::Standard,
                 vec![
                     "glsl-protect".to_string(),
+                    "mangle-properties".to_string(),
                     "string-encrypt".to_string(),
                     "mba-constants".to_string(),
                     "opaque-predicates".to_string(),
@@ -25,8 +29,7 @@ pub fn default_passes_for_language(language: &str) -> BTreeMap<Tier, Vec<String>
                 Tier::Critical,
                 vec![
                     "glsl-protect".to_string(),
-                    "string-encrypt".to_string(),
-                    "mba-constants".to_string(),
+                    "mangle-properties".to_string(),
                     "vm-bytecode".to_string(),
                     "mangle".to_string(),
                 ],
@@ -94,6 +97,7 @@ pub fn build_execution_plan(
         tier_rules: cfg.tiers,
         exclude: cfg.exclude,
         vm_fallback: cfg.js.vm_fallback,
+        mangle_properties: cfg.js.mangle_properties,
         passes_by_tier,
         symbol_map_path: cfg.symbol_map_path,
     })

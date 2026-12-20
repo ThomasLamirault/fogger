@@ -25,6 +25,8 @@ pub struct FoggerConfig {
 pub struct JsConfig {
     #[serde(default)]
     pub vm_fallback: VmFallback,
+    #[serde(default)]
+    pub mangle_properties: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

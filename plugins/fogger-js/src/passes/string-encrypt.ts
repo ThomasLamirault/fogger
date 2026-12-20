@@ -110,6 +110,13 @@ export function runStringEncryptPass(
   const vP = prng.ident("_0x");
   const vRes = prng.ident("_0x");
 
+  const encLit = (s: string) => {
+    const m = prng.int(17, 113);
+    return `String.fromCharCode(${Array.from(s, (c) => `(${c.charCodeAt(0) ^ m}^${m})`).join(",")})`;
+  };
+  const b64Expr = encLit("base64");
+  const utf8Expr = encLit("utf8");
+
   const runtimeSource = `
     const ${tableIdent} = ${JSON.stringify(encodedTable)};
     const ${cacheIdent} = Object.create(null);
@@ -119,7 +126,7 @@ export function runStringEncryptPass(
       const ${vRaw} = ${tableIdent}[${vIdx}];
       let ${vBytes};
       if (typeof Buffer !== "undefined") {
-        ${vBytes} = Buffer.from(${vRaw}, "base64");
+        ${vBytes} = Buffer.from(${vRaw}, ${b64Expr});
       } else {
         const ${vBin} = atob(${vRaw});
         ${vBytes} = new Uint8Array(${vBin}.length);
@@ -136,7 +143,7 @@ export function runStringEncryptPass(
       }
       const ${vRes} = typeof TextDecoder !== "undefined"
         ? new TextDecoder().decode(${vOut})
-        : Buffer.from(${vOut}).toString("utf8");
+        : Buffer.from(${vOut}).toString(${utf8Expr});
       ${cacheIdent}[${vIdx}] = ${vRes};
       return ${vRes};
     }
