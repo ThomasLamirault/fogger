@@ -5,9 +5,9 @@ import type { SeededPrng } from "../prng.js";
 import type { Tier } from "../types.js";
 
 /**
- * Control Flow Flattening (CFF): rewrites top-level sequential statements of a function
- * into a randomized switch-dispatch state machine.
- * In `heavy` mode (used for `vm_fallback = "ast"`), also injects decoy unreachable states.
+ * Hardened Control Flow Flattening (CFF):
+ * Rewrites top-level sequential statements into a shuffled switch-dispatch state machine
+ * with XOR-delta state transitions (`state ^= cur ^ next`) and decoy states.
  */
 export function runCffPass(
   ast: t.File,
@@ -90,33 +90,41 @@ export function runCffPass(
       const stateVar = prng.ident("_$st");
 
       const cases: t.SwitchCase[] = execSteps.map((step, i) => {
+        const curState = stateIds[i];
         const nextState = stateIds[i + 1];
         const consequent: t.Statement[] = [step];
         if (!t.isReturnStatement(step) && !t.isThrowStatement(step)) {
+          // Relative XOR transition: hides nextState literal in the dispatcher
           consequent.push(
             t.expressionStatement(
-              t.assignmentExpression("=", t.identifier(stateVar), t.numericLiteral(nextState))
+              t.assignmentExpression(
+                "^=",
+                t.identifier(stateVar),
+                t.numericLiteral(curState ^ nextState)
+              )
             )
           );
         }
         consequent.push(t.breakStatement());
-        return t.switchCase(t.numericLiteral(stateIds[i]), consequent);
+        return t.switchCase(t.numericLiteral(curState), consequent);
       });
 
-      // Heavy CFF adds decoy unreachable states that bounce to exit/other states
-      if (isHeavy) {
-        for (let d = 0; d < 2; d++) {
-          const decoyId = allocState();
-          const target = stateIds[prng.int(0, stateIds.length - 1)];
-          cases.push(
-            t.switchCase(t.numericLiteral(decoyId), [
-              t.expressionStatement(
-                t.assignmentExpression("=", t.identifier(stateVar), t.numericLiteral(target))
-              ),
-              t.breakStatement(),
-            ])
-          );
-        }
+      const decoyCount = isHeavy ? 3 : 1;
+      for (let d = 0; d < decoyCount; d++) {
+        const decoyId = allocState();
+        const target = stateIds[prng.int(0, stateIds.length - 1)];
+        cases.push(
+          t.switchCase(t.numericLiteral(decoyId), [
+            t.expressionStatement(
+              t.assignmentExpression(
+                "^=",
+                t.identifier(stateVar),
+                t.numericLiteral(decoyId ^ target)
+              )
+            ),
+            t.breakStatement(),
+          ])
+        );
       }
 
       const shuffledCases = prng.shuffle(cases);

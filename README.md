@@ -91,9 +91,9 @@ export default defineConfig({
 
 - **Hybrid Rust CLI + External Language Plugins** ([ADR 0001](./docs/adr/0001-hybrid-rust-cli-external-plugins.md)): `fogger` (Rust) is the single source of truth for config, `Build Seed`, `Tier` rules, `Execution Plan`, and private `.fogger/` artifacts. Each Language Plugin uses its ecosystem's strongest compiler/AST engine (`Babel` for JS/TS, planned `LLVM` pass plugin for C++/Godot).
 - **Tiered Pass Composition** (`fogger-js`):
-  - `hot` → scope-safe mangling only.
-  - `standard` → GLSL comment stripping/encryption → polymorphic string encryption → runtime-keyed MBA constants → algebraic opaque predicates → light CFF → mangling.
-  - `critical` → GLSL/string encryption → MBA constants → **synchronous bytecode VM** (opcodes shuffled per Build Seed, rolling XOR bytecode encryption, FNV-1a integrity checksum `E_CHK`) → mangling.
+  - `hot` → scope-safe mangling only (module + post-bundle chunk top-level mangling).
+  - `standard` → GLSL comment stripping/encryption → CBC-feedback string encryption (per-string IV) → 4-identity polymorphic MBA + uint32 XOR constants → 4-family number-theoretic opaque predicates → XOR-delta CFF with decoy states → mangling.
+  - `critical` → GLSL/string encryption → MBA constants → **synchronous bytecode VM** (Seed-permuted main/binary/unary opcodes, per-instruction opcode masking, CBC-feedback bytecode encryption, Seeded Integrity Hash `E_CHK`, randomized interpreter locals) → mangling.
 - **Vite Module-Level Transform Boundary** ([ADR 0002](./docs/adr/0002-vite-module-transform-and-minifier-boundary.md)): Runs in `transform` (preserving per-file globs, inline Directives, and tree-shaking) while preventing esbuild constant-folding from simplifying MBA/opaque predicates.
 - **Domain Glossary**: Canonical terminology lives in [GLOSSARY.md](./GLOSSARY.md).
 
@@ -107,19 +107,19 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 
 | Metric | Baseline | Fogger (`alpha`) | Delta |
 | :--- | ---: | ---: | :--- |
-| Game chunk size (`vendor-three` excluded) | `5 742 B` | `32 580 B` | `5.67x` *(includes VM + UTF-8 decoder)* |
-| Vite production build time | `430 ms` | `473 ms` | `+43 ms` |
-| WebGL avg frame time (120 frames, Playwright Chromium) | `0.048 ms` | `0.057 ms` | `+0.008 ms` (`functionalMatch: true`, `0` WebGL errors) |
-| Virtualized `critical` functions | `0` | `3` | `computeScoreSignature`, `calculateDamage`, `deriveSessionToken` |
+| Game chunk size (`vendor-three` excluded) | `5 742 B` | `38 083 B` | `6.63x` *(includes hardened VM + CBC decoder)* |
+| Vite production build time | `430 ms` | `524 ms` | `+94 ms` |
+| WebGL avg frame time (120 frames, Playwright Chromium) | `0.048 ms` | `0.059 ms` | `+0.011 ms` (`functionalMatch: true`, `0` WebGL errors) |
+| Virtualized `critical` functions | `0` | `3` | All internal symbol names mangled post-bundle |
 | Encrypted strings / GLSL shaders | `0` / `0` | `20` / `2` | `#include <common>` & uniforms preserved |
 
 ### Deobfuscation & Reverse-Engineering Resistance
 
-| Tool / Attack Class | Category | Output Size | Plaintext Secret Leaks (out of 8 markers) | Status |
+| Tool / Attack Class | Category | Output Size | Plaintext Secret / Fingerprint Leaks (out of 17 markers) | Status |
 | :--- | :--- | ---: | ---: | :--- |
-| Raw obfuscated chunk | — | `32 580 B` | **0 / 8** | Pass |
-| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `34 565 B` | **0 / 8** | Blocked |
-| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `39 605 B` | **0 / 8** (`shifted = 0 arrays = 0`) | Blocked |
+| Raw obfuscated chunk | — | `38 083 B` | **0 / 17** | Pass |
+| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `40 047 B` | **0 / 17** | Blocked |
+| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `45 334 B` | **0 / 17** (`shifted = 0 arrays = 0`) | Blocked |
 | [`morluto/rea`](https://github.com/morluto/rea) | Assisted Reverse-Engineering (AI) | — | *Pending manual/agent run* | See [`challenges.md`](./data/games/threejs/orbital-dodge/v1-default/challenges.md) & [`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md) |
 
 > **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).

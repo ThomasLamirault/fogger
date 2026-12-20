@@ -48,6 +48,16 @@ const SECRET_MARKERS = [
   "0x9e37",
   "proprietary pulse geometry",
   "gl_FragColor",
+  // Hardened symbol & fingerprint markers (critical function names, LCG constants, fixed FNV-1a, VM prefix)
+  "computeScoreSignature",
+  "calculateDamage",
+  "deriveSessionToken",
+  "324508639",
+  "1664525",
+  "1013904223",
+  "2166136261",
+  "16777619",
+  "_$vm",
 ];
 
 function findGameChunk(distDir: string): string {

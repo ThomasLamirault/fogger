@@ -4,7 +4,7 @@ import { parse } from "@babel/parser";
 import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
-import { fnv1a32, type SeededPrng } from "../prng.js";
+import { type SeededPrng } from "../prng.js";
 import type { SymbolEntry, Tier, VmFallback } from "../types.js";
 
 export class VmUnsupportedError extends Error {
@@ -74,6 +74,28 @@ const BIN_OPS = [
 
 const UN_OPS = ["!", "-", "+", "~", "typeof", "void"] as const;
 
+type BinOp = (typeof BIN_OPS)[number];
+type UnOp = (typeof UN_OPS)[number];
+
+interface VmEncodingConfig {
+  opMap: Record<OpName, number>;
+  binOpMap: Record<BinOp, number>;
+  unOpMap: Record<UnOp, number>;
+  opMaskInit: number;
+  opMaskStride: number;
+  hashInit: number;
+  hashPrime: number;
+}
+
+function computeSeededHash(data: Uint8Array, hashInit: number, hashPrime: number): number {
+  let h = hashInit >>> 0;
+  for (let i = 0; i < data.length; i++) {
+    h ^= data[i];
+    h = Math.imul(h, hashPrime);
+  }
+  return h >>> 0;
+}
+
 interface LoopContext {
   breakPatches: number[];
   continuePatches: number[];
@@ -89,7 +111,7 @@ class FunctionCompiler {
   private readonly loops: LoopContext[] = [];
 
   constructor(
-    private readonly opMap: Record<OpName, number>,
+    private readonly enc: VmEncodingConfig,
     private readonly fnName: string
   ) {}
 
@@ -116,8 +138,7 @@ class FunctionCompiler {
         this.emitOp("LOAD_LOCAL");
         this.emitU16(slot);
         this.emitOp("PUSH_UNDEF");
-        this.emitOp("BIN_OP");
-        this.emitU8(BIN_OPS.indexOf("==="));
+        this.emitBinOpCode("===");
         const skipPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
         this.compileExpr(param.right);
         this.emitOp("STORE_LOCAL");
@@ -183,7 +204,19 @@ class FunctionCompiler {
   }
 
   private emitOp(op: OpName): void {
-    this.code.push(this.opMap[op]);
+    const offset = this.code.length;
+    const mask = (this.enc.opMaskInit + Math.imul(offset, this.enc.opMaskStride)) & 0xff;
+    this.code.push((this.enc.opMap[op] ^ mask) & 0xff);
+  }
+
+  private emitBinOpCode(op: BinOp): void {
+    this.emitOp("BIN_OP");
+    this.emitU8(this.enc.binOpMap[op]);
+  }
+
+  private emitUnOpCode(op: UnOp): void {
+    this.emitOp("UN_OP");
+    this.emitU8(this.enc.unOpMap[op]);
   }
 
   private emitU8(v: number): void {
@@ -414,8 +447,7 @@ class FunctionCompiler {
           this.emitOp("LOAD_LOCAL");
           this.emitU16(discSlot);
           this.compileExpr(c.test);
-          this.emitOp("BIN_OP");
-          this.emitU8(BIN_OPS.indexOf("==="));
+          this.emitBinOpCode("===");
           caseBodyPatches.push({
             caseIdx: idx,
             patch: this.emitJumpPlaceholder("JMP_IF_TRUE"),
@@ -528,8 +560,7 @@ class FunctionCompiler {
         this.emitOp("PUSH_CONST");
         this.emitU16(idx);
         if (started) {
-          this.emitOp("BIN_OP");
-          this.emitU8(BIN_OPS.indexOf("+"));
+          this.emitBinOpCode("+");
         }
         started = true;
         if (i < expr.expressions.length) {
@@ -538,37 +569,32 @@ class FunctionCompiler {
             throw new VmUnsupportedError(`VM does not support TS template expr in '${this.fnName}'`);
           }
           this.compileExpr(sub);
-          this.emitOp("BIN_OP");
-          this.emitU8(BIN_OPS.indexOf("+"));
+          this.emitBinOpCode("+");
         }
       }
       return;
     }
 
     if (t.isBinaryExpression(expr)) {
-      const opIdx = BIN_OPS.indexOf(expr.operator as (typeof BIN_OPS)[number]);
-      if (opIdx === -1) {
+      if (!BIN_OPS.includes(expr.operator as BinOp)) {
         throw new VmUnsupportedError(
           `VM does not support binary operator '${expr.operator}' in '${this.fnName}'`
         );
       }
       this.compileExpr(expr.left);
       this.compileExpr(expr.right);
-      this.emitOp("BIN_OP");
-      this.emitU8(opIdx);
+      this.emitBinOpCode(expr.operator as BinOp);
       return;
     }
 
     if (t.isUnaryExpression(expr)) {
-      const opIdx = UN_OPS.indexOf(expr.operator as (typeof UN_OPS)[number]);
-      if (opIdx === -1) {
+      if (!UN_OPS.includes(expr.operator as UnOp)) {
         throw new VmUnsupportedError(
           `VM does not support unary operator '${expr.operator}' in '${this.fnName}'`
         );
       }
       this.compileExpr(expr.argument);
-      this.emitOp("UN_OP");
-      this.emitU8(opIdx);
+      this.emitUnOpCode(expr.operator as UnOp);
       return;
     }
 
@@ -613,8 +639,7 @@ class FunctionCompiler {
         const name = expr.left.name;
         const localSlot = this.locals.get(name);
         if (compoundOp) {
-          const opIdx = BIN_OPS.indexOf(compoundOp as (typeof BIN_OPS)[number]);
-          if (opIdx === -1) {
+          if (!BIN_OPS.includes(compoundOp as BinOp)) {
             throw new VmUnsupportedError(
               `VM does not support assignment operator '${expr.operator}' in '${this.fnName}'`
             );
@@ -628,8 +653,7 @@ class FunctionCompiler {
             this.emitU16(envSlot);
           }
           this.compileExpr(expr.right);
-          this.emitOp("BIN_OP");
-          this.emitU8(opIdx);
+          this.emitBinOpCode(compoundOp as BinOp);
         } else {
           this.compileExpr(expr.right);
         }
@@ -649,8 +673,7 @@ class FunctionCompiler {
         this.compileExpr(expr.left.object);
         this.compileMemberKey(expr.left);
         if (compoundOp) {
-          const opIdx = BIN_OPS.indexOf(compoundOp as (typeof BIN_OPS)[number]);
-          if (opIdx === -1) {
+          if (!BIN_OPS.includes(compoundOp as BinOp)) {
             throw new VmUnsupportedError(
               `VM does not support member assignment '${expr.operator}' in '${this.fnName}'`
             );
@@ -676,8 +699,7 @@ class FunctionCompiler {
           this.emitU16(keyTmp);
           this.emitOp("GET_PROP");
           this.compileExpr(expr.right);
-          this.emitOp("BIN_OP");
-          this.emitU8(opIdx);
+          this.emitBinOpCode(compoundOp as BinOp);
         } else {
           this.compileExpr(expr.right);
         }
@@ -698,7 +720,7 @@ class FunctionCompiler {
       }
       const name = expr.argument.name;
       const localSlot = this.locals.get(name);
-      const binIdx = BIN_OPS.indexOf(expr.operator === "++" ? "+" : "-");
+      const binOp: BinOp = expr.operator === "++" ? "+" : "-";
       const oneIdx = this.addConst(1);
 
       const load = () => {
@@ -724,16 +746,14 @@ class FunctionCompiler {
         load();
         this.emitOp("PUSH_CONST");
         this.emitU16(oneIdx);
-        this.emitOp("BIN_OP");
-        this.emitU8(binIdx);
+        this.emitBinOpCode(binOp);
         store();
       } else {
         load();
         this.emitOp("DUP");
         this.emitOp("PUSH_CONST");
         this.emitU16(oneIdx);
-        this.emitOp("BIN_OP");
-        this.emitU8(binIdx);
+        this.emitBinOpCode(binOp);
         store();
         this.emitOp("POP");
       }
@@ -872,7 +892,9 @@ function serializeAndEncryptPayload(
   consts: Array<number | string | boolean | null | undefined>,
   bytecode: Uint8Array,
   xorInit: number,
-  stride: number
+  stride: number,
+  hashInit: number,
+  hashPrime: number
 ): string {
   const chunks: number[] = [];
   const pushU16 = (v: number) => chunks.push((v >>> 8) & 0xff, v & 0xff);
@@ -908,7 +930,7 @@ function serializeAndEncryptPayload(
   for (let i = 0; i < bytecode.length; i++) chunks.push(bytecode[i]);
 
   const body = new Uint8Array(chunks);
-  const checksum = fnv1a32(body);
+  const checksum = computeSeededHash(body, hashInit, hashPrime);
 
   const plain = new Uint8Array(4 + body.length);
   plain[0] = (checksum >>> 24) & 0xff;
@@ -917,12 +939,13 @@ function serializeAndEncryptPayload(
   plain[3] = checksum & 0xff;
   plain.set(body, 4);
 
-  // Rolling XOR encryption
+  // CBC-feedback rolling stream encryption: any single bit flip cascades across all subsequent bytes
   const encrypted = new Uint8Array(plain.length);
   let state = xorInit & 0xff;
   for (let i = 0; i < plain.length; i++) {
-    encrypted[i] = plain[i] ^ state;
-    state = (state + stride + (i & 0x1f)) & 0xff;
+    const pByte = plain[i];
+    encrypted[i] = pByte ^ state;
+    state = (Math.imul(state ^ pByte, stride) + (i & 31) + 1) & 0xff;
   }
 
   return Buffer.from(encrypted).toString("base64");
@@ -930,81 +953,154 @@ function serializeAndEncryptPayload(
 
 function buildVmInterpreterAst(
   vmIdent: string,
-  opMap: Record<OpName, number>,
+  enc: VmEncodingConfig,
   prng: SeededPrng
 ): t.Statement[] {
+  // Randomize every interpreter-internal variable name so no static VM signature exists
+  const pPayload = prng.ident("_0x");
+  const pInit = prng.ident("_0x");
+  const pStride = prng.ident("_0x");
+  const pEnv = prng.ident("_0x");
+  const pArgs = prng.ident("_0x");
+  const vRaw = prng.ident("_0x");
+  const vBin = prng.ident("_0x");
+  const vBuf = prng.ident("_0x");
+  const vKs = prng.ident("_0x");
+  const vByte = prng.ident("_0x");
+  const vExp = prng.ident("_0x");
+  const vHash = prng.ident("_0x");
+  const vPos = prng.ident("_0x");
+  const vU16 = prng.ident("_0x");
+  const vNl = prng.ident("_0x");
+  const vCc = prng.ident("_0x");
+  const vCs = prng.ident("_0x");
+  const vDv = prng.ident("_0x");
+  const vTd = prng.ident("_0x");
+  const vTag = prng.ident("_0x");
+  const vLen = prng.ident("_0x");
+  const vSlice = prng.ident("_0x");
+  const vCl = prng.ident("_0x");
+  const vBc = prng.ident("_0x");
+  const vLoc = prng.ident("_0x");
+  const vSt = prng.ident("_0x");
+  const vTs = prng.ident("_0x");
+  const vPc = prng.ident("_0x");
+  const vR16 = prng.ident("_0x");
+  const vOp = prng.ident("_0x");
+  const vErr = prng.ident("_0x");
+  const vHnd = prng.ident("_0x");
+  const vI = prng.ident("_0x");
+  const vSub = prng.ident("_0x");
+  const vA = prng.ident("_0x");
+  const vB = prng.ident("_0x");
+  const vRes = prng.ident("_0x");
+  const vN = prng.ident("_0x");
+  const vArr = prng.ident("_0x");
+  const vObj = prng.ident("_0x");
+  const vKey = prng.ident("_0x");
+  const vVal = prng.ident("_0x");
+  const vFn = prng.ident("_0x");
+  const vTgt = prng.ident("_0x");
+
+  const binCaseEntries: Array<{ code: number; expr: string }> = [
+    { code: enc.binOpMap["+"], expr: `${vA}+${vB}` },
+    { code: enc.binOpMap["-"], expr: `${vA}-${vB}` },
+    { code: enc.binOpMap["*"], expr: `${vA}*${vB}` },
+    { code: enc.binOpMap["/"], expr: `${vA}/${vB}` },
+    { code: enc.binOpMap["%"], expr: `${vA}%${vB}` },
+    { code: enc.binOpMap["**"], expr: `${vA}**${vB}` },
+    { code: enc.binOpMap["|"], expr: `${vA}|${vB}` },
+    { code: enc.binOpMap["&"], expr: `${vA}&${vB}` },
+    { code: enc.binOpMap["^"], expr: `${vA}^${vB}` },
+    { code: enc.binOpMap["<<"], expr: `${vA}<<${vB}` },
+    { code: enc.binOpMap[">>"], expr: `${vA}>>${vB}` },
+    { code: enc.binOpMap[">>>"], expr: `${vA}>>>${vB}` },
+    { code: enc.binOpMap["=="], expr: `${vA}==${vB}` },
+    { code: enc.binOpMap["!="], expr: `${vA}!=${vB}` },
+    { code: enc.binOpMap["==="], expr: `${vA}===${vB}` },
+    { code: enc.binOpMap["!=="], expr: `${vA}!==${vB}` },
+    { code: enc.binOpMap["<"], expr: `${vA}<${vB}` },
+    { code: enc.binOpMap["<="], expr: `${vA}<=${vB}` },
+    { code: enc.binOpMap[">"], expr: `${vA}>${vB}` },
+    { code: enc.binOpMap[">="], expr: `${vA}>=${vB}` },
+    { code: enc.binOpMap["in"], expr: `${vA} in ${vB}` },
+    { code: enc.binOpMap["instanceof"], expr: `${vA} instanceof ${vB}` },
+  ];
+  const shuffledBinCases = prng
+    .shuffle(binCaseEntries)
+    .map((c) => `case ${c.code}:${vRes}=${c.expr};break;`)
+    .join("");
+
+  const unCaseEntries: Array<{ code: number; expr: string }> = [
+    { code: enc.unOpMap["!"], expr: `!${vA}` },
+    { code: enc.unOpMap["-"], expr: `-${vA}` },
+    { code: enc.unOpMap["+"], expr: `+${vA}` },
+    { code: enc.unOpMap["~"], expr: `~${vA}` },
+    { code: enc.unOpMap["typeof"], expr: `typeof ${vA}` },
+    { code: enc.unOpMap["void"], expr: `void ${vA}` },
+  ];
+  const shuffledUnCases = prng
+    .shuffle(unCaseEntries)
+    .map((c) => `case ${c.code}:${vRes}=${c.expr};break;`)
+    .join("");
+
+  const { opMap } = enc;
   const cases: Array<{ op: number; body: string }> = [
-    { op: opMap.PUSH_CONST, body: "st.push(cs[r16()]);break;" },
-    { op: opMap.PUSH_UNDEF, body: "st.push(undefined);break;" },
-    { op: opMap.PUSH_NULL, body: "st.push(null);break;" },
-    { op: opMap.PUSH_TRUE, body: "st.push(true);break;" },
-    { op: opMap.PUSH_FALSE, body: "st.push(false);break;" },
-    { op: opMap.DUP, body: "st.push(st[st.length-1]);break;" },
-    { op: opMap.POP, body: "st.pop();break;" },
-    { op: opMap.LOAD_LOCAL, body: "st.push(loc[r16()]);break;" },
-    { op: opMap.STORE_LOCAL, body: "loc[r16()]=st[st.length-1];break;" },
-    { op: opMap.LOAD_ENV, body: "st.push(env[r16()][0]());break;" },
-    { op: opMap.STORE_ENV, body: "env[r16()][1](st[st.length-1]);break;" },
+    { op: opMap.PUSH_CONST, body: `${vSt}.push(${vCs}[${vR16}()]);break;` },
+    { op: opMap.PUSH_UNDEF, body: `${vSt}.push(undefined);break;` },
+    { op: opMap.PUSH_NULL, body: `${vSt}.push(null);break;` },
+    { op: opMap.PUSH_TRUE, body: `${vSt}.push(true);break;` },
+    { op: opMap.PUSH_FALSE, body: `${vSt}.push(false);break;` },
+    { op: opMap.DUP, body: `${vSt}.push(${vSt}[${vSt}.length-1]);break;` },
+    { op: opMap.POP, body: `${vSt}.pop();break;` },
+    { op: opMap.LOAD_LOCAL, body: `${vSt}.push(${vLoc}[${vR16}()]);break;` },
+    { op: opMap.STORE_LOCAL, body: `${vLoc}[${vR16}()]=${vSt}[${vSt}.length-1];break;` },
+    { op: opMap.LOAD_ENV, body: `${vSt}.push(${pEnv}[${vR16}()][0]());break;` },
+    { op: opMap.STORE_ENV, body: `${pEnv}[${vR16}()][1](${vSt}[${vSt}.length-1]);break;` },
     {
       op: opMap.NEW_ARRAY,
-      body: "const n=r16();const a=new Array(n);for(let i=n-1;i>=0;i--)a[i]=st.pop();st.push(a);break;",
+      body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();${vSt}.push(${vArr});break;`,
     },
     {
       op: opMap.NEW_OBJ,
-      body: "const n=r16();const o={};const pairs=new Array(n);for(let i=n-1;i>=0;i--){const v=st.pop();const k=st.pop();pairs[i]=[k,v];}for(let i=0;i<n;i++)o[pairs[i][0]]=pairs[i][1];st.push(o);break;",
+      body: `const ${vN}=${vR16}();const ${vObj}={};const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--){const ${vVal}=${vSt}.pop();const ${vKey}=${vSt}.pop();${vArr}[${vI}]=[${vKey},${vVal}];}for(let ${vI}=0;${vI}<${vN};${vI}++)${vObj}[${vArr}[${vI}][0]]=${vArr}[${vI}][1];${vSt}.push(${vObj});break;`,
     },
-    { op: opMap.GET_PROP, body: "const k=st.pop();const o=st.pop();st.push(o[k]);break;" },
+    { op: opMap.GET_PROP, body: `const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}.push(${vObj}[${vKey}]);break;` },
     {
       op: opMap.SET_PROP,
-      body: "const v=st.pop();const k=st.pop();const o=st.pop();o[k]=v;st.push(v);break;",
+      body: `const ${vVal}=${vSt}.pop();const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vObj}[${vKey}]=${vVal};${vSt}.push(${vVal});break;`,
     },
     {
       op: opMap.CALL,
-      body: "const n=r16();const ag=new Array(n);for(let i=n-1;i>=0;i--)ag[i]=st.pop();const fn=st.pop();st.push(fn.apply(undefined,ag));break;",
+      body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vFn}=${vSt}.pop();${vSt}.push(${vFn}.apply(undefined,${vArr}));break;`,
     },
     {
       op: opMap.CALL_METHOD,
-      body: "const n=r16();const ag=new Array(n);for(let i=n-1;i>=0;i--)ag[i]=st.pop();const k=st.pop();const o=st.pop();st.push(o[k].apply(o,ag));break;",
+      body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}.push(${vObj}[${vKey}].apply(${vObj},${vArr}));break;`,
     },
     {
       op: opMap.NEW_CALL,
-      body: "const n=r16();const ag=new Array(n);for(let i=n-1;i>=0;i--)ag[i]=st.pop();const C=st.pop();st.push(new C(...ag));break;",
+      body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vFn}=${vSt}.pop();${vSt}.push(new ${vFn}(...${vArr}));break;`,
     },
     {
       op: opMap.BIN_OP,
-      body: `const op=bc[pc++];const b=st.pop();const a=st.pop();
-        let r;
-        switch(op){
-          case 0:r=a+b;break;case 1:r=a-b;break;case 2:r=a*b;break;case 3:r=a/b;break;
-          case 4:r=a%b;break;case 5:r=a**b;break;case 6:r=a|b;break;case 7:r=a&b;break;
-          case 8:r=a^b;break;case 9:r=a<<b;break;case 10:r=a>>b;break;case 11:r=a>>>b;break;
-          case 12:r=a==b;break;case 13:r=a!=b;break;case 14:r=a===b;break;case 15:r=a!==b;break;
-          case 16:r=a<b;break;case 17:r=a<=b;break;case 18:r=a>b;break;case 19:r=a>=b;break;
-          case 20:r=a in b;break;case 21:r=a instanceof b;break;
-        }
-        st.push(r);break;`,
+      body: `const ${vSub}=${vBc}[${vPc}++];const ${vB}=${vSt}.pop();const ${vA}=${vSt}.pop();let ${vRes};switch(${vSub}){${shuffledBinCases}}${vSt}.push(${vRes});break;`,
     },
     {
       op: opMap.UN_OP,
-      body: `const op=bc[pc++];const a=st.pop();
-        let r;
-        switch(op){
-          case 0:r=!a;break;case 1:r=-a;break;case 2:r=+a;break;
-          case 3:r=~a;break;case 4:r=typeof a;break;case 5:r=void a;break;
-        }
-        st.push(r);break;`,
+      body: `const ${vSub}=${vBc}[${vPc}++];const ${vA}=${vSt}.pop();let ${vRes};switch(${vSub}){${shuffledUnCases}}${vSt}.push(${vRes});break;`,
     },
-    { op: opMap.JMP, body: "pc=r16();break;" },
-    { op: opMap.JMP_IF_FALSE, body: "const t=r16();if(!st.pop())pc=t;break;" },
-    { op: opMap.JMP_IF_TRUE, body: "const t=r16();if(st.pop())pc=t;break;" },
+    { op: opMap.JMP, body: `${vPc}=${vR16}();break;` },
+    { op: opMap.JMP_IF_FALSE, body: `const ${vTgt}=${vR16}();if(!${vSt}.pop())${vPc}=${vTgt};break;` },
+    { op: opMap.JMP_IF_TRUE, body: `const ${vTgt}=${vR16}();if(${vSt}.pop())${vPc}=${vTgt};break;` },
     {
       op: opMap.JMP_IF_NOT_NULLISH,
-      body: "const t=r16();const v=st.pop();if(v!==null&&v!==undefined)pc=t;break;",
+      body: `const ${vTgt}=${vR16}();const ${vVal}=${vSt}.pop();if(${vVal}!==null&&${vVal}!==undefined)${vPc}=${vTgt};break;`,
     },
-    { op: opMap.PUSH_TRY, body: "ts.push([r16(),st.length]);break;" },
-    { op: opMap.POP_TRY, body: "ts.pop();break;" },
-    { op: opMap.THROW, body: "throw st.pop();" },
-    { op: opMap.RETURN, body: "return st.pop();" },
+    { op: opMap.PUSH_TRY, body: `${vTs}.push([${vR16}(),${vSt}.length]);break;` },
+    { op: opMap.POP_TRY, body: `${vTs}.pop();break;` },
+    { op: opMap.THROW, body: `throw ${vSt}.pop();` },
+    { op: opMap.RETURN, body: `return ${vSt}.pop();` },
   ];
 
   const shuffledCases = prng
@@ -1012,75 +1108,83 @@ function buildVmInterpreterAst(
     .map((c) => `case ${c.op}:{${c.body}}`)
     .join("");
 
+  // Mask Seeded Integrity Hash constants with a random build XOR mask
+  const hMask = (prng.nextUint32() | 1) >>> 0;
+  const hInitMasked = (enc.hashInit ^ hMask) >>> 0;
+  const hPrimeMasked = (enc.hashPrime ^ hMask) >>> 0;
+
   const code = `
-    function ${vmIdent}(a0, a1, a2, env, a4) {
-      let r0;
+    function ${vmIdent}(${pPayload}, ${pInit}, ${pStride}, ${pEnv}, ${pArgs}) {
+      let ${vRaw};
       if (typeof Buffer !== "undefined") {
-        r0 = Buffer.from(a0, "base64");
+        ${vRaw} = Buffer.from(${pPayload}, "base64");
       } else {
-        const b0 = atob(a0);
-        r0 = new Uint8Array(b0.length);
-        for (let i = 0; i < b0.length; i++) r0[i] = b0.charCodeAt(i);
+        const ${vBin} = atob(${pPayload});
+        ${vRaw} = new Uint8Array(${vBin}.length);
+        for (let ${vI} = 0; ${vI} < ${vBin}.length; ${vI}++) ${vRaw}[${vI}] = ${vBin}.charCodeAt(${vI});
       }
-      const buf = new Uint8Array(r0.length);
-      let ks = a1 & 255;
-      for (let i = 0; i < r0.length; i++) {
-        buf[i] = r0[i] ^ ks;
-        ks = (ks + a2 + (i & 31)) & 255;
+      const ${vBuf} = new Uint8Array(${vRaw}.length);
+      let ${vKs} = ${pInit} & 255;
+      for (let ${vI} = 0; ${vI} < ${vRaw}.length; ${vI}++) {
+        const ${vByte} = ${vRaw}[${vI}] ^ ${vKs};
+        ${vBuf}[${vI}] = ${vByte};
+        ${vKs} = (Math.imul(${vKs} ^ ${vByte}, ${pStride}) + (${vI} & 31) + 1) & 255;
       }
-      const exp = (((buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3]) >>> 0);
-      let h = 0x811c9dc5;
-      for (let i = 4; i < buf.length; i++) {
-        h ^= buf[i];
-        h = Math.imul(h, 0x01000193);
+      const ${vExp} = (((${vBuf}[0] << 24) | (${vBuf}[1] << 16) | (${vBuf}[2] << 8) | ${vBuf}[3]) >>> 0);
+      let ${vHash} = (${hInitMasked} ^ ${hMask}) >>> 0;
+      const ${vN} = (${hPrimeMasked} ^ ${hMask}) >>> 0;
+      for (let ${vI} = 4; ${vI} < ${vBuf}.length; ${vI}++) {
+        ${vHash} ^= ${vBuf}[${vI}];
+        ${vHash} = Math.imul(${vHash}, ${vN});
       }
-      if ((h >>> 0) !== exp) {
+      if ((${vHash} >>> 0) !== ${vExp}) {
         throw new Error("E_CHK");
       }
-      let p = 4;
-      const u16 = () => { const v = (buf[p] << 8) | buf[p + 1]; p += 2; return v; };
-      const nl = u16();
-      const cc = u16();
-      const cs = new Array(cc);
-      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-      const td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-      for (let i = 0; i < cc; i++) {
-        const tg = buf[p++];
-        if (tg === 0) cs[i] = undefined;
-        else if (tg === 1) cs[i] = null;
-        else if (tg === 2) cs[i] = false;
-        else if (tg === 3) cs[i] = true;
-        else if (tg === 4) { cs[i] = dv.getFloat64(p, false); p += 8; }
-        else if (tg === 5) {
-          const ln = u16();
-          const sl = buf.subarray(p, p + ln);
-          p += ln;
-          cs[i] = td ? td.decode(sl) : Buffer.from(sl).toString("utf8");
+      let ${vPos} = 4;
+      const ${vU16} = () => { const ${vVal} = (${vBuf}[${vPos}] << 8) | ${vBuf}[${vPos} + 1]; ${vPos} += 2; return ${vVal}; };
+      const ${vNl} = ${vU16}();
+      const ${vCc} = ${vU16}();
+      const ${vCs} = new Array(${vCc});
+      const ${vDv} = new DataView(${vBuf}.buffer, ${vBuf}.byteOffset, ${vBuf}.byteLength);
+      const ${vTd} = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+      for (let ${vI} = 0; ${vI} < ${vCc}; ${vI}++) {
+        const ${vTag} = ${vBuf}[${vPos}++];
+        if (${vTag} === 0) ${vCs}[${vI}] = undefined;
+        else if (${vTag} === 1) ${vCs}[${vI}] = null;
+        else if (${vTag} === 2) ${vCs}[${vI}] = false;
+        else if (${vTag} === 3) ${vCs}[${vI}] = true;
+        else if (${vTag} === 4) { ${vCs}[${vI}] = ${vDv}.getFloat64(${vPos}, false); ${vPos} += 8; }
+        else if (${vTag} === 5) {
+          const ${vLen} = ${vU16}();
+          const ${vSlice} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vLen});
+          ${vPos} += ${vLen};
+          ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString("utf8");
         }
       }
-      const cl = u16();
-      const bc = buf.subarray(p, p + cl);
-      const loc = new Array(nl);
-      for (let i = 0; i < a4.length && i < nl; i++) loc[i] = a4[i];
-      const st = [];
-      const ts = [];
-      let pc = 0;
-      const r16 = () => { const v = (bc[pc] << 8) | bc[pc + 1]; pc += 2; return v; };
-      while (pc < bc.length) {
+      const ${vCl} = ${vU16}();
+      const ${vBc} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vCl});
+      const ${vLoc} = new Array(${vNl});
+      for (let ${vI} = 0; ${vI} < ${pArgs}.length && ${vI} < ${vNl}; ${vI}++) ${vLoc}[${vI}] = ${pArgs}[${vI}];
+      const ${vSt} = [];
+      const ${vTs} = [];
+      let ${vPc} = 0;
+      const ${vR16} = () => { const ${vVal} = (${vBc}[${vPc}] << 8) | ${vBc}[${vPc} + 1]; ${vPc} += 2; return ${vVal}; };
+      while (${vPc} < ${vBc}.length) {
         try {
-          const op = bc[pc++];
-          switch (op) {
+          const ${vOp} = (${vBc}[${vPc}] ^ ((${enc.opMaskInit} + Math.imul(${vPc}, ${enc.opMaskStride})) & 255)) & 255;
+          ${vPc}++;
+          switch (${vOp}) {
             ${shuffledCases}
             default: throw new Error("E_OP");
           }
-        } catch (err) {
-          if (ts.length > 0) {
-            const hnd = ts.pop();
-            st.length = hnd[1];
-            st.push(err);
-            pc = hnd[0];
+        } catch (${vErr}) {
+          if (${vTs}.length > 0) {
+            const ${vHnd} = ${vTs}.pop();
+            ${vSt}.length = ${vHnd}[1];
+            ${vSt}.push(${vErr});
+            ${vPc} = ${vHnd}[0];
           } else {
-            throw err;
+            throw ${vErr};
           }
         }
       }
@@ -1115,6 +1219,7 @@ export function runVmBytecodePass(
       warnings: [],
     };
   }
+
   const opValues = prng.shuffle(
     Array.from({ length: LOGICAL_OPCODES.length }, (_, i) => i + 1)
   );
@@ -1122,6 +1227,32 @@ export function runVmBytecodePass(
   LOGICAL_OPCODES.forEach((name, i) => {
     opMap[name] = opValues[i];
   });
+
+  const binOpValues = prng.shuffle(
+    Array.from({ length: BIN_OPS.length }, (_, i) => i + 11)
+  );
+  const binOpMap = {} as Record<BinOp, number>;
+  BIN_OPS.forEach((op, i) => {
+    binOpMap[op] = binOpValues[i];
+  });
+
+  const unOpValues = prng.shuffle(
+    Array.from({ length: UN_OPS.length }, (_, i) => i + 5)
+  );
+  const unOpMap = {} as Record<UnOp, number>;
+  UN_OPS.forEach((op, i) => {
+    unOpMap[op] = unOpValues[i];
+  });
+
+  const enc: VmEncodingConfig = {
+    opMap,
+    binOpMap,
+    unOpMap,
+    opMaskInit: prng.int(17, 241),
+    opMaskStride: prng.int(3, 61) | 1,
+    hashInit: (prng.nextUint32() | 1) >>> 0,
+    hashPrime: (prng.nextUint32() | 1) >>> 0,
+  };
 
   const vmIdent = prng.ident("_$vm");
   const symbols: SymbolEntry[] = [];
@@ -1153,7 +1284,7 @@ export function runVmBytecodePass(
   });
 
   for (const { path, fnName } of candidates) {
-    const compiler = new FunctionCompiler(opMap, fnName);
+    const compiler = new FunctionCompiler(enc, fnName);
     let compiled;
     try {
       compiled = compiler.compile(path);
@@ -1173,14 +1304,16 @@ export function runVmBytecodePass(
       compiled.consts,
       compiled.bytecode,
       xorInit,
-      stride
+      stride,
+      enc.hashInit,
+      enc.hashPrime
     );
 
     const envArray = t.arrayExpression(
       compiled.envBindings.map((b) => {
         const getter = t.arrowFunctionExpression([], t.identifier(b.name));
         if (b.writable) {
-          const valParam = t.identifier("_v");
+          const valParam = t.identifier(prng.ident("_0x"));
           const setter = t.arrowFunctionExpression(
             [valParam],
             t.assignmentExpression("=", t.identifier(b.name), valParam)
@@ -1191,7 +1324,6 @@ export function runVmBytecodePass(
       })
     );
 
-    // Replace params with clean positional identifiers so the outer wrapper signature stays intact
     const argIdents: t.Identifier[] = [];
     const newParams: t.Identifier[] = [];
     for (let i = 0; i < path.node.params.length; i++) {
@@ -1223,7 +1355,7 @@ export function runVmBytecodePass(
 
   if (virtualizedFunctions > 0) {
     protectedIds.add(vmIdent);
-    const vmRuntime = buildVmInterpreterAst(vmIdent, opMap, prng);
+    const vmRuntime = buildVmInterpreterAst(vmIdent, enc, prng);
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }
 

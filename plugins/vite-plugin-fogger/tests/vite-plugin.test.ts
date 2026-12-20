@@ -124,18 +124,29 @@ export function hotTick(a: number, b: number): number {
       expect(gameCode).toContain("E_CHK");
       expect(gameCode).not.toContain("Fogger VM");
       // Inline @fogger:hot Directive inside a standard .ts file must survive Vite TS transpilation
-      // so hotTick is NOT CFF-flattened (no switch/while inside hotTick) and NOT MBA-encoded
-      const hotIdx = gameCode.indexOf("function hotTick(");
-      expect(hotIdx).toBeGreaterThan(-1);
-      const hotBody = gameCode.slice(hotIdx, gameCode.indexOf("}", hotIdx) + 1);
-      expect(hotBody).not.toContain("switch");
-      expect(hotBody).not.toContain("while");
-      expect(hotBody).not.toContain("_$k");
+      // AND post-bundle chunk mangling must hide internal cross-module function names
+      expect(gameCode).not.toContain("function verifySecretScore");
+      expect(gameCode).not.toContain("function stepOrbit");
+      expect(gameCode).not.toContain("function hotTick");
 
       // Private artifacts written to .fogger/, NEVER inside dist/
       expect(fs.existsSync(path.join(tmpDir, "dist/symbol-map.json"))).toBe(false);
       expect(fs.existsSync(path.join(tmpDir, ".fogger/symbol-map.json"))).toBe(true);
       expect(fs.existsSync(path.join(tmpDir, ".fogger/build-report.json"))).toBe(true);
+
+      const symbolMap = JSON.parse(
+        fs.readFileSync(path.join(tmpDir, ".fogger/symbol-map.json"), "utf8")
+      ) as Array<{ original: string; obfuscated: string; kind: string }>;
+      const hotEntry = symbolMap.find((s) => s.original === "hotTick");
+      expect(hotEntry).toBeDefined();
+
+      // Verify hotTick (now mangled) was NOT CFF-flattened or MBA-encoded
+      const hotIdx = gameCode.indexOf(`function ${hotEntry!.obfuscated}(`);
+      expect(hotIdx).toBeGreaterThan(-1);
+      const hotBody = gameCode.slice(hotIdx, gameCode.indexOf("}", hotIdx) + 1);
+      expect(hotBody).not.toContain("switch");
+      expect(hotBody).not.toContain("while");
+      expect(hotBody).not.toContain("_$k");
 
       const report = JSON.parse(
         fs.readFileSync(path.join(tmpDir, ".fogger/build-report.json"), "utf8")

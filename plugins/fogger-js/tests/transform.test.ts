@@ -207,4 +207,88 @@ describe("fogger-js transformModule seam", () => {
     );
     await expect(mod.fetchSecret(10)).resolves.toBe(37);
   });
+
+  it("encodes large 32-bit constants with polymorphic MBA identities and hides CFF state transitions with XOR deltas", async () => {
+    const source = `
+      /* @fogger:standard */
+      export function mixLcg(seed, steps) {
+        let state = (seed ^ 0x13579bdf) >>> 0;
+        let acc = 0;
+        for (let i = 0; i < steps; i++) {
+          state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+          if ((state & 7) === 3) {
+            acc = (acc + 77) | 0;
+          } else {
+            acc = (acc - 19) | 0;
+          }
+        }
+        return (state ^ acc) >>> 0;
+      }
+    `;
+
+    const res = transformModule(source, "src/lcg.js", makePlan(), "standard");
+
+    // Large 32-bit magic constants must NOT remain in plaintext
+    expect(res.code).not.toContain("324508639");
+    expect(res.code).not.toContain("1664525");
+    expect(res.code).not.toContain("1013904223");
+    // CFF state machine must use XOR-delta transitions instead of plain assignments
+    expect(res.code).toContain("^=");
+
+    const orig = await evalExports<{ mixLcg: (s: number, n: number) => number }>(source);
+    const obf = await evalExports<{ mixLcg: (s: number, n: number) => number }>(res.code);
+    for (const [s, n] of [
+      [0, 10],
+      [42, 25],
+      [0xdeadbeef, 50],
+    ]) {
+      expect(obf.mixLcg(s, n)).toBe(orig.mixLcg(s, n));
+    }
+  });
+
+  it("hardens VM interpreter and string decoder against static fingerprinting (no fixed FNV-1a or recognizable VM locals)", async () => {
+    const source = `
+      /* @fogger:critical */
+      export function secretCalc(a, b) {
+        const tag = "HARDENED_TAG";
+        const x = ((a * 17) ^ (b + 93)) + (a > b ? 11 : -5);
+        return tag + ":" + x;
+      }
+    `;
+
+    const resA = transformModule(
+      source,
+      "src/hard.js",
+      makePlan({ build_seed: "11111111111111111111111111111111" }),
+      "critical"
+    );
+    const resB = transformModule(
+      source,
+      "src/hard.js",
+      makePlan({ build_seed: "22222222222222222222222222222222" }),
+      "critical"
+    );
+
+    // No fixed FNV-1a magic constants in plaintext
+    expect(resA.code).not.toContain("2166136261");
+    expect(resA.code).not.toContain("16777619");
+    expect(resA.code).not.toContain("0x811c9dc5");
+    expect(resA.code).not.toContain("0x01000193");
+    // No recognizable VM/decoder local variable names
+    expect(resA.code).not.toMatch(/\b(pc|r16|u16|b64|xorKey|seedKey)\b/);
+    // Different Build Seeds must permute operator tables & interpreter symbols differently
+    expect(resA.code).not.toBe(resB.code);
+
+    const orig = await evalExports<{ secretCalc: (a: number, b: number) => string }>(source);
+    const obfA = await evalExports<{ secretCalc: (a: number, b: number) => string }>(resA.code);
+    const obfB = await evalExports<{ secretCalc: (a: number, b: number) => string }>(resB.code);
+    for (const [a, b] of [
+      [10, 4],
+      [3, 99],
+      [-5, 12],
+    ]) {
+      expect(obfA.secretCalc(a, b)).toBe(orig.secretCalc(a, b));
+      expect(obfB.secretCalc(a, b)).toBe(orig.secretCalc(a, b));
+    }
+  });
 });

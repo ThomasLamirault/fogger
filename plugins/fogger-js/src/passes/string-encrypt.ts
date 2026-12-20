@@ -29,12 +29,25 @@ function isEligibleString(path: NodePath<t.StringLiteral>): boolean {
   return true;
 }
 
-function encodeBytes(str: string, key: number, stride: number, offset: number): string {
+/**
+ * CBC-feedback stream encryption with a per-string random IV byte prepended to the payload.
+ */
+function encodeBytesCbc(
+  str: string,
+  iv: number,
+  slotMask: number,
+  stride: number
+): string {
   const utf8 = Buffer.from(str, "utf8");
-  const out = Buffer.alloc(utf8.length);
-  for (let i = 0; i < utf8.length; i++) {
-    const mask = (key ^ ((i * stride + offset) & 0xff)) & 0xff;
-    out[i] = utf8[i] ^ mask;
+  const out = Buffer.alloc(utf8.length + 1);
+  out[0] = iv & 0xff;
+  let prev = iv & 0xff;
+  for (let j = 0; j < utf8.length; j++) {
+    const p = utf8[j];
+    const mask = (prev + slotMask + j * stride) & 0xff;
+    const c = p ^ mask;
+    out[j + 1] = c;
+    prev = (p + c + 17) & 0xff;
   }
   return out.toString("base64");
 }
@@ -62,15 +75,14 @@ export function runStringEncryptPass(
     return { encryptedStrings: 0 };
   }
 
-  // Deduplicate values and shuffle their slots deterministically
   const uniqueValues = Array.from(new Set(targets.map((item) => item.value)));
   const shuffled = prng.shuffle(uniqueValues);
   const indexByValue = new Map<string, number>();
   shuffled.forEach((v, i) => indexByValue.set(v, i));
 
-  const xorKey = prng.int(17, 241);
-  const stride = prng.int(3, 29) | 1; // odd stride
-  const offset = prng.int(11, 199);
+  const baseMask = prng.int(17, 241);
+  const slotStep = prng.int(3, 19) | 1;
+  const stride = prng.int(5, 37) | 1;
   const indexBias = prng.int(100, 999);
 
   const tableIdent = prng.ident("_$s");
@@ -81,35 +93,52 @@ export function runStringEncryptPass(
   protectedIds.add(decodeIdent);
 
   const encodedTable = shuffled.map((val, idx) =>
-    encodeBytes(val, (xorKey + idx * 7) & 0xff, stride, offset)
+    encodeBytesCbc(val, prng.int(1, 254), (baseMask + idx * slotStep) & 0xff, stride)
   );
 
-  // Polymorphic UTF-8 + Base64 XOR decoder that works identically in Node and Browser
+  // Randomized internal identifiers so static fingerprinters see no fixed variable names
+  const pArg = prng.ident("_0x");
+  const vIdx = prng.ident("_0x");
+  const vRaw = prng.ident("_0x");
+  const vBytes = prng.ident("_0x");
+  const vBin = prng.ident("_0x");
+  const vJ = prng.ident("_0x");
+  const vMask = prng.ident("_0x");
+  const vOut = prng.ident("_0x");
+  const vPrev = prng.ident("_0x");
+  const vC = prng.ident("_0x");
+  const vP = prng.ident("_0x");
+  const vRes = prng.ident("_0x");
+
   const runtimeSource = `
     const ${tableIdent} = ${JSON.stringify(encodedTable)};
     const ${cacheIdent} = Object.create(null);
-    function ${decodeIdent}(i) {
-      const idx = i - ${indexBias};
-      if (${cacheIdent}[idx] !== undefined) return ${cacheIdent}[idx];
-      const b64 = ${tableIdent}[idx];
-      let bytes;
+    function ${decodeIdent}(${pArg}) {
+      const ${vIdx} = ${pArg} - ${indexBias};
+      if (${cacheIdent}[${vIdx}] !== undefined) return ${cacheIdent}[${vIdx}];
+      const ${vRaw} = ${tableIdent}[${vIdx}];
+      let ${vBytes};
       if (typeof Buffer !== "undefined") {
-        bytes = Buffer.from(b64, "base64");
+        ${vBytes} = Buffer.from(${vRaw}, "base64");
       } else {
-        const bin = atob(b64);
-        bytes = new Uint8Array(bin.length);
-        for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+        const ${vBin} = atob(${vRaw});
+        ${vBytes} = new Uint8Array(${vBin}.length);
+        for (let ${vJ} = 0; ${vJ} < ${vBin}.length; ${vJ}++) ${vBytes}[${vJ}] = ${vBin}.charCodeAt(${vJ});
       }
-      const key = (${xorKey} + idx * 7) & 255;
-      const out = new Uint8Array(bytes.length);
-      for (let j = 0; j < bytes.length; j++) {
-        out[j] = bytes[j] ^ ((key ^ ((j * ${stride} + ${offset}) & 255)) & 255);
+      const ${vMask} = (${baseMask} + ${vIdx} * ${slotStep}) & 255;
+      const ${vOut} = new Uint8Array(${vBytes}.length - 1);
+      let ${vPrev} = ${vBytes}[0];
+      for (let ${vJ} = 0; ${vJ} < ${vOut}.length; ${vJ}++) {
+        const ${vC} = ${vBytes}[${vJ} + 1];
+        const ${vP} = ${vC} ^ ((${vPrev} + ${vMask} + ${vJ} * ${stride}) & 255);
+        ${vOut}[${vJ}] = ${vP};
+        ${vPrev} = (${vP} + ${vC} + 17) & 255;
       }
-      const str = typeof TextDecoder !== "undefined"
-        ? new TextDecoder().decode(out)
-        : Buffer.from(out).toString("utf8");
-      ${cacheIdent}[idx] = str;
-      return str;
+      const ${vRes} = typeof TextDecoder !== "undefined"
+        ? new TextDecoder().decode(${vOut})
+        : Buffer.from(${vOut}).toString("utf8");
+      ${cacheIdent}[${vIdx}] = ${vRes};
+      return ${vRes};
     }
   `;
 

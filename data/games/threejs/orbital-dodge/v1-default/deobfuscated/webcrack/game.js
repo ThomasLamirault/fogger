@@ -1,4 +1,4 @@
-import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh, O as Object3D, S as ShaderMaterial, D as DirectionalLight, P as PerspectiveCamera, b as Scene, A as AmbientLight, C as Color, W as WebGLRenderer, c as Mesh, d as OctahedronGeometry } from "./vendor-three-DTZlMMd4.js";
+import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh, O as Object3D, S as ShaderMaterial, A as AmbientLight, P as PerspectiveCamera, W as WebGLRenderer, C as Color, b as Scene, D as DirectionalLight, c as Mesh, d as OctahedronGeometry } from "./vendor-three-DTZlMMd4.js";
 (function polyfill() {
   const relList = document.createElement("link").relList;
   if (relList && relList.supports && relList.supports("modulepreload")) {
@@ -48,612 +48,632 @@ import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh
     fetch(link.href, fetchOpts);
   }
 })();
-function _$vmd33e48(a0, a1, a2, env, a4) {
-  let r0;
+function _0x8b4f89(_0x48ec95, _0x4f82a7, _0xce722e, _0x25da05, _0xa4da45) {
+  let _0xf56ad;
   if (typeof Buffer !== "undefined") {
-    r0 = Buffer.from(a0, "base64");
+    _0xf56ad = Buffer.from(_0x48ec95, "base64");
   } else {
-    const b0 = atob(a0);
-    r0 = new Uint8Array(b0.length);
-    for (let i = 0; i < b0.length; i++) {
-      r0[i] = b0.charCodeAt(i);
+    const _0x72de54 = atob(_0x48ec95);
+    _0xf56ad = new Uint8Array(_0x72de54.length);
+    for (let _0xe41ff7 = 0; _0xe41ff7 < _0x72de54.length; _0xe41ff7++) {
+      _0xf56ad[_0xe41ff7] = _0x72de54.charCodeAt(_0xe41ff7);
     }
   }
-  const buf = new Uint8Array(r0.length);
-  let ks = a1 & 255;
-  for (let i = 0; i < r0.length; i++) {
-    buf[i] = r0[i] ^ ks;
-    ks = ks + a2 + (i & 31) & 255;
+  const _0xa60931 = new Uint8Array(_0xf56ad.length);
+  let _0x829026 = _0x4f82a7 & 255;
+  for (let _0xe41ff7 = 0; _0xe41ff7 < _0xf56ad.length; _0xe41ff7++) {
+    const _0x79d6ee = _0xf56ad[_0xe41ff7] ^ _0x829026;
+    _0xa60931[_0xe41ff7] = _0x79d6ee;
+    _0x829026 = Math.imul(_0x829026 ^ _0x79d6ee, _0xce722e) + (_0xe41ff7 & 31) + 1 & 255;
   }
-  const exp = (buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]) >>> 0;
-  let h = 2166136261;
-  for (let i = 4; i < buf.length; i++) {
-    h ^= buf[i];
-    h = Math.imul(h, 16777619);
+  const _0x87fdf1 = (_0xa60931[0] << 24 | _0xa60931[1] << 16 | _0xa60931[2] << 8 | _0xa60931[3]) >>> 0;
+  let _0x410e73 = 2928857235;
+  const _0x4724aa = 3402791593;
+  for (let _0xe41ff7 = 4; _0xe41ff7 < _0xa60931.length; _0xe41ff7++) {
+    _0x410e73 ^= _0xa60931[_0xe41ff7];
+    _0x410e73 = Math.imul(_0x410e73, _0x4724aa);
   }
-  if (h >>> 0 !== exp) {
+  if (_0x410e73 >>> 0 !== _0x87fdf1) {
     throw new Error("E_CHK");
   }
-  let p = 4;
-  const u16 = () => {
-    const v = buf[p] << 8 | buf[p + 1];
-    p += 2;
-    return v;
+  let _0x64587c = 4;
+  const _0xf1aac0 = () => {
+    const _0x669f99 = _0xa60931[_0x64587c] << 8 | _0xa60931[_0x64587c + 1];
+    _0x64587c += 2;
+    return _0x669f99;
   };
-  const nl = u16();
-  const cc = u16();
-  const cs = new Array(cc);
-  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  const td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-  for (let i = 0; i < cc; i++) {
-    const tg = buf[p++];
-    if (tg === 0) {
-      cs[i] = undefined;
-    } else if (tg === 1) {
-      cs[i] = null;
-    } else if (tg === 2) {
-      cs[i] = false;
-    } else if (tg === 3) {
-      cs[i] = true;
-    } else if (tg === 4) {
-      cs[i] = dv.getFloat64(p, false);
-      p += 8;
-    } else if (tg === 5) {
-      const ln = u16();
-      const sl = buf.subarray(p, p + ln);
-      p += ln;
-      cs[i] = td ? td.decode(sl) : Buffer.from(sl).toString("utf8");
+  const _0x1275d6 = _0xf1aac0();
+  const _0x2ff8e8 = _0xf1aac0();
+  const _0x9e007c = new Array(_0x2ff8e8);
+  const _0x87c8cc = new DataView(_0xa60931.buffer, _0xa60931.byteOffset, _0xa60931.byteLength);
+  const _0x9d9391 = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+  for (let _0xe41ff7 = 0; _0xe41ff7 < _0x2ff8e8; _0xe41ff7++) {
+    const _0x84e7bf = _0xa60931[_0x64587c++];
+    if (_0x84e7bf === 0) {
+      _0x9e007c[_0xe41ff7] = undefined;
+    } else if (_0x84e7bf === 1) {
+      _0x9e007c[_0xe41ff7] = null;
+    } else if (_0x84e7bf === 2) {
+      _0x9e007c[_0xe41ff7] = false;
+    } else if (_0x84e7bf === 3) {
+      _0x9e007c[_0xe41ff7] = true;
+    } else if (_0x84e7bf === 4) {
+      _0x9e007c[_0xe41ff7] = _0x87c8cc.getFloat64(_0x64587c, false);
+      _0x64587c += 8;
+    } else if (_0x84e7bf === 5) {
+      const _0x7371aa = _0xf1aac0();
+      const _0x2cfa04 = _0xa60931.subarray(_0x64587c, _0x64587c + _0x7371aa);
+      _0x64587c += _0x7371aa;
+      _0x9e007c[_0xe41ff7] = _0x9d9391 ? _0x9d9391.decode(_0x2cfa04) : Buffer.from(_0x2cfa04).toString("utf8");
     }
   }
-  const cl = u16();
-  const bc = buf.subarray(p, p + cl);
-  const loc = new Array(nl);
-  for (let i = 0; i < a4.length && i < nl; i++) {
-    loc[i] = a4[i];
+  const _0x64560a = _0xf1aac0();
+  const _0xa4c97a = _0xa60931.subarray(_0x64587c, _0x64587c + _0x64560a);
+  const _0x7cab62 = new Array(_0x1275d6);
+  for (let _0xe41ff7 = 0; _0xe41ff7 < _0xa4da45.length && _0xe41ff7 < _0x1275d6; _0xe41ff7++) {
+    _0x7cab62[_0xe41ff7] = _0xa4da45[_0xe41ff7];
   }
-  const st = [];
-  const ts = [];
-  let pc = 0;
-  const r16 = () => {
-    const v = bc[pc] << 8 | bc[pc + 1];
-    pc += 2;
-    return v;
+  const _0x158305 = [];
+  const _0x89c186 = [];
+  let _0x77ac88 = 0;
+  const _0xfc0907 = () => {
+    const _0x669f99 = _0xa4c97a[_0x77ac88] << 8 | _0xa4c97a[_0x77ac88 + 1];
+    _0x77ac88 += 2;
+    return _0x669f99;
   };
-  while (pc < bc.length) {
+  while (_0x77ac88 < _0xa4c97a.length) {
     try {
-      const op = bc[pc++];
-      switch (op) {
-        case 20:
+      const _0x2b120d = (_0xa4c97a[_0x77ac88] ^ 133 + Math.imul(_0x77ac88, 11) & 255) & 255;
+      _0x77ac88++;
+      switch (_0x2b120d) {
+        case 9:
           {
-            loc[r16()] = st[st.length - 1];
+            _0x158305.push(_0x158305[_0x158305.length - 1]);
             break;
           }
         case 3:
           {
-            const n = r16();
-            const ag = new Array(n);
-            for (let i = n - 1; i >= 0; i--) {
-              ag[i] = st.pop();
+            const _0xfb53d6 = _0xfc0907();
+            const _0x669f99 = _0x158305.pop();
+            if (_0x669f99 !== null && _0x669f99 !== undefined) {
+              _0x77ac88 = _0xfb53d6;
             }
-            const C = st.pop();
-            st.push(new C(...ag));
-            break;
-          }
-        case 21:
-          {
-            ts.push([r16(), st.length]);
-            break;
-          }
-        case 2:
-          {
-            const v = st.pop();
-            const k = st.pop();
-            const o = st.pop();
-            o[k] = v;
-            st.push(v);
-            break;
-          }
-        case 11:
-          {
-            env[r16()][1](st[st.length - 1]);
-            break;
-          }
-        case 23:
-          {
-            st.push(undefined);
-            break;
-          }
-        case 14:
-          {
-            const n = r16();
-            const ag = new Array(n);
-            for (let i = n - 1; i >= 0; i--) {
-              ag[i] = st.pop();
-            }
-            const k = st.pop();
-            const o = st.pop();
-            st.push(o[k].apply(o, ag));
-            break;
-          }
-        case 27:
-          {
-            st.push(st[st.length - 1]);
-            break;
-          }
-        case 26:
-          {
-            st.push(loc[r16()]);
-            break;
-          }
-        case 10:
-          {
-            ts.pop();
-            break;
-          }
-        case 8:
-          {
-            st.push(env[r16()][0]());
-            break;
-          }
-        case 5:
-          {
-            st.push(cs[r16()]);
-            break;
-          }
-        case 6:
-          {
-            throw st.pop();
-          }
-        case 12:
-          {
-            return st.pop();
-          }
-        case 24:
-          {
-            const t = r16();
-            if (st.pop()) {
-              pc = t;
-            }
-            break;
-          }
-        case 17:
-          {
-            const op2 = bc[pc++];
-            const a = st.pop();
-            let r;
-            switch (op2) {
-              case 0:
-                r = !a;
-                break;
-              case 1:
-                r = -a;
-                break;
-              case 2:
-                r = +a;
-                break;
-              case 3:
-                r = ~a;
-                break;
-              case 4:
-                r = typeof a;
-                break;
-              case 5:
-                r = void a;
-                break;
-            }
-            st.push(r);
-            break;
-          }
-        case 4:
-          {
-            const t = r16();
-            const v = st.pop();
-            if (v !== null && v !== undefined) {
-              pc = t;
-            }
-            break;
-          }
-        case 18:
-          {
-            const n = r16();
-            const ag = new Array(n);
-            for (let i = n - 1; i >= 0; i--) {
-              ag[i] = st.pop();
-            }
-            const fn = st.pop();
-            st.push(fn.apply(undefined, ag));
-            break;
-          }
-        case 1:
-          {
-            const t = r16();
-            if (!st.pop()) {
-              pc = t;
-            }
-            break;
-          }
-        case 19:
-          {
-            pc = r16();
-            break;
-          }
-        case 9:
-          {
-            st.push(true);
-            break;
-          }
-        case 25:
-          {
-            st.push(null);
             break;
           }
         case 16:
           {
-            const k = st.pop();
-            const o = st.pop();
-            st.push(o[k]);
-            break;
-          }
-        case 7:
-          {
-            const n = r16();
-            const o = {};
-            const pairs = new Array(n);
-            for (let i = n - 1; i >= 0; i--) {
-              const v = st.pop();
-              const k = st.pop();
-              pairs[i] = [k, v];
-            }
-            for (let i = 0; i < n; i++) {
-              o[pairs[i][0]] = pairs[i][1];
-            }
-            st.push(o);
-            break;
-          }
-        case 28:
-          {
-            st.pop();
-            break;
-          }
-        case 13:
-          {
-            const n = r16();
-            const a = new Array(n);
-            for (let i = n - 1; i >= 0; i--) {
-              a[i] = st.pop();
-            }
-            st.push(a);
+            _0x158305.push(_0x7cab62[_0xfc0907()]);
             break;
           }
         case 22:
           {
-            const op2 = bc[pc++];
-            const b = st.pop();
-            const a = st.pop();
-            let r;
-            switch (op2) {
-              case 0:
-                r = a + b;
-                break;
-              case 1:
-                r = a - b;
-                break;
-              case 2:
-                r = a * b;
-                break;
-              case 3:
-                r = a / b;
-                break;
-              case 4:
-                r = a % b;
-                break;
-              case 5:
-                r = a ** b;
-                break;
-              case 6:
-                r = a | b;
-                break;
-              case 7:
-                r = a & b;
-                break;
-              case 8:
-                r = a ^ b;
-                break;
-              case 9:
-                r = a << b;
-                break;
-              case 10:
-                r = a >> b;
-                break;
-              case 11:
-                r = a >>> b;
-                break;
-              case 12:
-                r = a == b;
-                break;
-              case 13:
-                r = a != b;
-                break;
-              case 14:
-                r = a === b;
-                break;
-              case 15:
-                r = a !== b;
-                break;
-              case 16:
-                r = a < b;
-                break;
-              case 17:
-                r = a <= b;
-                break;
-              case 18:
-                r = a > b;
-                break;
-              case 19:
-                r = a >= b;
-                break;
-              case 20:
-                r = a in b;
-                break;
-              case 21:
-                r = a instanceof b;
-                break;
+            const _0x4724aa2 = _0xfc0907();
+            const _0xf56665 = new Array(_0x4724aa2);
+            for (let _0xe41ff7 = _0x4724aa2 - 1; _0xe41ff7 >= 0; _0xe41ff7--) {
+              _0xf56665[_0xe41ff7] = _0x158305.pop();
             }
-            st.push(r);
+            const _0x6cbd8e = _0x158305.pop();
+            _0x158305.push(_0x6cbd8e.apply(undefined, _0xf56665));
+            break;
+          }
+        case 14:
+          {
+            const _0x4724aa2 = _0xfc0907();
+            const _0xf56665 = new Array(_0x4724aa2);
+            for (let _0xe41ff7 = _0x4724aa2 - 1; _0xe41ff7 >= 0; _0xe41ff7--) {
+              _0xf56665[_0xe41ff7] = _0x158305.pop();
+            }
+            const _0x6cbd8e = _0x158305.pop();
+            _0x158305.push(new _0x6cbd8e(..._0xf56665));
+            break;
+          }
+        case 5:
+          {
+            _0x7cab62[_0xfc0907()] = _0x158305[_0x158305.length - 1];
+            break;
+          }
+        case 18:
+          {
+            _0x158305.push(undefined);
+            break;
+          }
+        case 23:
+          {
+            _0x158305.pop();
+            break;
+          }
+        case 11:
+          {
+            throw _0x158305.pop();
+          }
+        case 2:
+          {
+            _0x158305.push(true);
+            break;
+          }
+        case 27:
+          {
+            const _0x669f99 = _0x158305.pop();
+            const _0xe9cd2f = _0x158305.pop();
+            const _0xf8d8a0 = _0x158305.pop();
+            _0xf8d8a0[_0xe9cd2f] = _0x669f99;
+            _0x158305.push(_0x669f99);
+            break;
+          }
+        case 8:
+          {
+            _0x158305.push(_0x9e007c[_0xfc0907()]);
+            break;
+          }
+        case 28:
+          {
+            _0x25da05[_0xfc0907()][1](_0x158305[_0x158305.length - 1]);
+            break;
+          }
+        case 26:
+          {
+            _0x89c186.pop();
+            break;
+          }
+        case 10:
+          {
+            const _0x4724aa2 = _0xfc0907();
+            const _0xf56665 = new Array(_0x4724aa2);
+            for (let _0xe41ff7 = _0x4724aa2 - 1; _0xe41ff7 >= 0; _0xe41ff7--) {
+              _0xf56665[_0xe41ff7] = _0x158305.pop();
+            }
+            const _0xe9cd2f = _0x158305.pop();
+            const _0xf8d8a0 = _0x158305.pop();
+            _0x158305.push(_0xf8d8a0[_0xe9cd2f].apply(_0xf8d8a0, _0xf56665));
+            break;
+          }
+        case 13:
+          {
+            _0x158305.push(null);
             break;
           }
         case 15:
           {
-            st.push(false);
+            _0x158305.push(_0x25da05[_0xfc0907()][0]());
             break;
+          }
+        case 25:
+          {
+            const _0x9c2289 = _0xa4c97a[_0x77ac88++];
+            const _0xb847a5 = _0x158305.pop();
+            const _0xd6a4d2 = _0x158305.pop();
+            let _0x1e62;
+            switch (_0x9c2289) {
+              case 16:
+                _0x1e62 = _0xd6a4d2 !== _0xb847a5;
+                break;
+              case 15:
+                _0x1e62 = _0xd6a4d2 % _0xb847a5;
+                break;
+              case 18:
+                _0x1e62 = _0xd6a4d2 < _0xb847a5;
+                break;
+              case 24:
+                _0x1e62 = _0xd6a4d2 > _0xb847a5;
+                break;
+              case 23:
+                _0x1e62 = _0xd6a4d2 >> _0xb847a5;
+                break;
+              case 26:
+                _0x1e62 = _0xd6a4d2 * _0xb847a5;
+                break;
+              case 19:
+                _0x1e62 = _0xd6a4d2 instanceof _0xb847a5;
+                break;
+              case 21:
+                _0x1e62 = _0xd6a4d2 / _0xb847a5;
+                break;
+              case 31:
+                _0x1e62 = _0xd6a4d2 ^ _0xb847a5;
+                break;
+              case 28:
+                _0x1e62 = _0xd6a4d2 === _0xb847a5;
+                break;
+              case 11:
+                _0x1e62 = _0xd6a4d2 | _0xb847a5;
+                break;
+              case 29:
+                _0x1e62 = _0xd6a4d2 != _0xb847a5;
+                break;
+              case 25:
+                _0x1e62 = _0xd6a4d2 & _0xb847a5;
+                break;
+              case 30:
+                _0x1e62 = _0xd6a4d2 ** _0xb847a5;
+                break;
+              case 14:
+                _0x1e62 = _0xd6a4d2 in _0xb847a5;
+                break;
+              case 22:
+                _0x1e62 = _0xd6a4d2 >= _0xb847a5;
+                break;
+              case 27:
+                _0x1e62 = _0xd6a4d2 == _0xb847a5;
+                break;
+              case 32:
+                _0x1e62 = _0xd6a4d2 << _0xb847a5;
+                break;
+              case 20:
+                _0x1e62 = _0xd6a4d2 + _0xb847a5;
+                break;
+              case 13:
+                _0x1e62 = _0xd6a4d2 - _0xb847a5;
+                break;
+              case 17:
+                _0x1e62 = _0xd6a4d2 >>> _0xb847a5;
+                break;
+              case 12:
+                _0x1e62 = _0xd6a4d2 <= _0xb847a5;
+                break;
+            }
+            _0x158305.push(_0x1e62);
+            break;
+          }
+        case 6:
+          {
+            const _0x4724aa2 = _0xfc0907();
+            const _0xf8d8a0 = {};
+            const _0xf56665 = new Array(_0x4724aa2);
+            for (let _0xe41ff7 = _0x4724aa2 - 1; _0xe41ff7 >= 0; _0xe41ff7--) {
+              const _0x669f99 = _0x158305.pop();
+              const _0xe9cd2f = _0x158305.pop();
+              _0xf56665[_0xe41ff7] = [_0xe9cd2f, _0x669f99];
+            }
+            for (let _0xe41ff7 = 0; _0xe41ff7 < _0x4724aa2; _0xe41ff7++) {
+              _0xf8d8a0[_0xf56665[_0xe41ff7][0]] = _0xf56665[_0xe41ff7][1];
+            }
+            _0x158305.push(_0xf8d8a0);
+            break;
+          }
+        case 1:
+          {
+            const _0x9c2289 = _0xa4c97a[_0x77ac88++];
+            const _0xd6a4d2 = _0x158305.pop();
+            let _0x1e62;
+            switch (_0x9c2289) {
+              case 5:
+                _0x1e62 = -_0xd6a4d2;
+                break;
+              case 10:
+                _0x1e62 = typeof _0xd6a4d2;
+                break;
+              case 8:
+                _0x1e62 = +_0xd6a4d2;
+                break;
+              case 9:
+                _0x1e62 = ~_0xd6a4d2;
+                break;
+              case 7:
+                _0x1e62 = !_0xd6a4d2;
+                break;
+              case 6:
+                _0x1e62 = void _0xd6a4d2;
+                break;
+            }
+            _0x158305.push(_0x1e62);
+            break;
+          }
+        case 17:
+          {
+            _0x77ac88 = _0xfc0907();
+            break;
+          }
+        case 20:
+          {
+            _0x158305.push(false);
+            break;
+          }
+        case 19:
+          {
+            _0x89c186.push([_0xfc0907(), _0x158305.length]);
+            break;
+          }
+        case 12:
+          {
+            const _0xfb53d6 = _0xfc0907();
+            if (_0x158305.pop()) {
+              _0x77ac88 = _0xfb53d6;
+            }
+            break;
+          }
+        case 21:
+          {
+            const _0xfb53d6 = _0xfc0907();
+            if (!_0x158305.pop()) {
+              _0x77ac88 = _0xfb53d6;
+            }
+            break;
+          }
+        case 24:
+          {
+            const _0x4724aa2 = _0xfc0907();
+            const _0xf56665 = new Array(_0x4724aa2);
+            for (let _0xe41ff7 = _0x4724aa2 - 1; _0xe41ff7 >= 0; _0xe41ff7--) {
+              _0xf56665[_0xe41ff7] = _0x158305.pop();
+            }
+            _0x158305.push(_0xf56665);
+            break;
+          }
+        case 7:
+          {
+            const _0xe9cd2f = _0x158305.pop();
+            const _0xf8d8a0 = _0x158305.pop();
+            _0x158305.push(_0xf8d8a0[_0xe9cd2f]);
+            break;
+          }
+        case 4:
+          {
+            return _0x158305.pop();
           }
         default:
           throw new Error("E_OP");
       }
-    } catch (err) {
-      if (ts.length > 0) {
-        const hnd = ts.pop();
-        st.length = hnd[1];
-        st.push(err);
-        pc = hnd[0];
+    } catch (_0x426814) {
+      if (_0x89c186.length > 0) {
+        const _0x4e0129 = _0x89c186.pop();
+        _0x158305.length = _0x4e0129[1];
+        _0x158305.push(_0x426814);
+        _0x77ac88 = _0x4e0129[0];
       } else {
-        throw err;
+        throw _0x426814;
       }
     }
   }
   return undefined;
 }
-const _$k6d1bbc = function (a, m) {
-  const r = [];
-  for (let i = 0; i < a.length; i++) {
-    r.push(a[i] ^ m);
+const _0x2c21f5 = function (_0x6ecb3d, _0x5ed92f) {
+  const _0x73904c = [];
+  for (let _0xc82f91 = 0; _0xc82f91 < _0x6ecb3d.length; _0xc82f91++) {
+    _0x73904c.push((_0x6ecb3d[_0xc82f91] ^ _0x5ed92f) >>> 0);
   }
-  return r;
-}([25060, 31087, 20654], 2336);
-const _$s1b3caf = ["Pg==", "JA==", "QjQRE++j0KuQj3c=", "Ry8bA/ffw7uUjnxSRCENGeXJ3aG1kW15PEZUeoyWtMI=", "MFAM"];
-const _$c7effba = /* @__PURE__ */Object.create(null);
-function _$d3a2163(i) {
-  const idx = i - 543;
-  if (_$c7effba[idx] !== undefined) {
-    return _$c7effba[idx];
+  return _0x73904c;
+}([254090570, 254094929, 254102463, 472410904, 1954102522], 254083445);
+const _0x69eacd = ["BQA=", "k/I=", "EAnk6ei8/aC0Q98B", "IyGFAJLFjexq8hLdOaY9TBZ1yVziBdUsvrxIKy8AKGeP", "LD++qA=="];
+const _0xe999cf = /* @__PURE__ */Object.create(null);
+function _0xf58eb0(_0xe52f00) {
+  const _0x5f513a = _0xe52f00 - 543;
+  if (_0xe999cf[_0x5f513a] !== undefined) {
+    return _0xe999cf[_0x5f513a];
   }
-  const b64 = _$s1b3caf[idx];
-  let bytes;
+  const _0x24fa85 = _0x69eacd[_0x5f513a];
+  let _0xe9a822;
   if (typeof Buffer !== "undefined") {
-    bytes = Buffer.from(b64, "base64");
+    _0xe9a822 = Buffer.from(_0x24fa85, "base64");
   } else {
-    const bin = atob(b64);
-    bytes = new Uint8Array(bin.length);
-    for (let j = 0; j < bin.length; j++) {
-      bytes[j] = bin.charCodeAt(j);
+    const _0x2d4400 = atob(_0x24fa85);
+    _0xe9a822 = new Uint8Array(_0x2d4400.length);
+    for (let _0xb58caa = 0; _0xb58caa < _0x2d4400.length; _0xb58caa++) {
+      _0xe9a822[_0xb58caa] = _0x2d4400.charCodeAt(_0xb58caa);
     }
   }
-  const key = 40 + idx * 7 & 255;
-  const out = new Uint8Array(bytes.length);
-  for (let j = 0; j < bytes.length; j++) {
-    out[j] = bytes[j] ^ (key ^ j * 21 + 59 & 255) & 255;
+  const _0xd980bb = 40 + _0x5f513a * 7 & 255;
+  const _0xe84a90 = new Uint8Array(_0xe9a822.length - 1);
+  let _0xde1d9b = _0xe9a822[0];
+  for (let _0xb58caa = 0; _0xb58caa < _0xe84a90.length; _0xb58caa++) {
+    const _0x49ae0a = _0xe9a822[_0xb58caa + 1];
+    const _0xa2ac83 = _0x49ae0a ^ _0xde1d9b + _0xd980bb + _0xb58caa * 23 & 255;
+    _0xe84a90[_0xb58caa] = _0xa2ac83;
+    _0xde1d9b = _0xa2ac83 + _0x49ae0a + 17 & 255;
   }
-  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
-  _$c7effba[idx] = str;
-  return str;
+  const _0x5afd8 = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(_0xe84a90) : Buffer.from(_0xe84a90).toString("utf8");
+  _0xe999cf[_0x5f513a] = _0x5afd8;
+  return _0x5afd8;
 }
-const _0xc070f9 = [(_$k6d1bbc[0] ^ 8644) + (_$k6d1bbc[0] & 8644) * 2 - 35445, (_$k6d1bbc[0] ^ 11939) + (_$k6d1bbc[0] & 11939) * 2 - 38716, (_$k6d1bbc[0] ^ 1416) + (_$k6d1bbc[0] & 1416) * 2 - 28165, (_$k6d1bbc[1] ^ 7249) + (_$k6d1bbc[1] & 7249) * 2 - 35893];
-const _0xba1010 = _$d3a2163(545);
-const _0xd0ba29 = _$d3a2163(546);
-function computeScoreSignature(_0xcb5861, _0x977700, _0x3d5507) {
-  return _$vmd33e48("S2/H0X2r3Bc7cqbbEUiAufMqKmIOpGSl5ypq8/lAiNEbRnKbjR6inY/C9itlpyAJQ3669zVw9DWh+r4DSZDcYYm7Iu8dTHypn61Ae7HoIFmXjszNBcQERYfPDlX1hUYWz44Wf6sOzP0vYpbPQdrMCeMeWpfRVNf91xpeo+k0OBf3NmKPvewYDcKI5htRiMD9c48aZyVkpOUjKhVZOYDIEVuC8j+HHGydzwIza6msfxr3zJNZErC0+YQ6/kOJ0BwhSbqiL12MvOgfWvbalXsU+KF6Tsd7+0SFxwpOl5nBgHH7JlJ/qZyNPW+i1gtBfPBp216a1xVUls8NWp7rKXC9AUtmp8/8OlSIv/AuW5HNADljq+omc6PyJ3Gq6zN61glHmdzyHkV8rNgPRmau4R1Ggcb+OH+19DF1s+o7g8wGX7fpAEJqncrqLEmQ0PM5aKDcE0yawgVDks0CSozbGWCt8Tl2l7/qCktrrfQWToGw5ih1lt8XVYLSAVeZwiZpsOxBj6r4DzlknMz6Mm+LxxhBeCjmKma/5CB1s+orb6MATJTbAiRYiLzsC0GDt8g7WJPTAztgt/c8dLXyOn7TDFCS9yNTgq3VDDxon9IWPnGi9h5FjNwHQITPE0aczgVbtugre6bI/ylKjLXvIlOLw+g1aa/IElKV1hxVl98eYbn1OI3d8TRNa6zZDTJkp80TXoi88y58ofEkZ7n0K+Sp+UOS0R5Ocp/I/ChNisL4PWmd0AtLfrryNXCk8Dd0qARfks4hbpbN+RxafrveCEZ6q+giT5PGCkeAxARVgsoeRZHlKHOz5hI6bZzc+C9ygMwXOmap5h5LgdQCVoPfH16j/zZswQgqeI+59xlNe6TmD1GM3OUgbiD9JWeh5Sd8pfY5ksARW4Oy3R05bI7ZCjNro9AQSYa++CdwtOcjcKz8VYnVGHW91wwvXIm8+BdShr7xLHCc0xhcj8AERo3HCkuT3TBtse0wVWmvygw4b7XACkl4suwjRojXFFqU1wNamP8hcLsJS3Snz+Q+XIyp8jxbl94ANWSi", 203, 43, [[() => _$k6d1bbc], [() => _0xc070f9], [() => _$d3a2163], [() => _0xba1010]], [_0xcb5861, _0x977700, _0x3d5507]);
+const _0xbbb1d4 = [(_0x2c21f5[1] | 1329) * 2 - (_0x2c21f5[1] ^ 1329) - 13378, (_0x2c21f5[2] | 14823) * 2 - (_0x2c21f5[2] ^ 14823) - 33926, (_0x2c21f5[0] ^ 9304) - (~_0x2c21f5[0] & 9304) * 2 + 2144, (_0x2c21f5[1] | 3715) * 2 - (_0x2c21f5[1] ^ 3715) - 15676];
+const _0xd00d2f = _0xf58eb0(545);
+const _0x9b667e = _0xf58eb0(546);
+function _0xfc82ea(_0x610de7, _0x9e0d9e, _0xddb3a6) {
+  return _0x8b4f89("pGdKIQNlQfyIvvyPXVC+ER/WvGopDIrN645Ik+lUShWrtgxzscXdyn5LH8zEiRTadlsX3LhZncqgecF64nsH+CjZSdpq24vYcCMnxMhFacYOgz0eth/XIPgkdmN1Lf9n7dyi4Yna7JvN3K4ZU6L9sp4zP7Tk8YiAGAE5AloHt6jjvgR/ZUDCxSqg6mHLoqznSTvZGjobWxx44ZWMkI0xDtJrt/l2j1eQeJGc7/XMrVGrtLdSZVQC7bBp0WryaxeoqZsH3KhdSduNFAakjFKI5pgNodI1A3MElAW1Ahr0M0xULXUukvPyVVMWtNcVnLIdawbMxy2IjBZXorjKkst8I12rTDes1K3YMNvLoGxFacaACAPW/tbWGPyHkadMUe7ai4dBrNgsKh2LdlQ3cz6QewEvyEsrYdXiOz6cnke2LPgxQfvPAfgOvCDktM3nGS2CzlMf0vwVoZEbQUoRKcc3yK30iGLKcuOEAx/SFqx0F3Le+60SgswtishYyVHrkf2YiH8VjjKQ+S6e5KYkgazrgbuk2DqGBJLEoZiG1FxB+IJz7tDlvyZGmG08SOy8iIdMOfgZhBAAqY5IDszP1MlzGTIP2W0ogaUActcTxgbB3REWawfmDt7u87mNHr307KZSGrYWKg4TUxSxeJbaZmQqJa4jTS+UATmdEJZEVxyBv5X+w5M3tNy+Kz1hm923LAycccBUiIevR7M3I1YOzy6z7vJKo8BGBILFfksZowANr7u+8nrYPFn6XV0LPF+Tj3AkcRDyXrYCgt/lyXrRWs8f0iozUyD0LYmo0j+70IQGN8ha4CIhIiNFL+SlFfkqtgL2zrO/JU+rPWCk6mMYAn5rQz1nH6qar6EkZCVXgGilDbcjR6tGp06Lvho5Ywmqs9nbpfxdRn60JYLV7aKXVVqs441UPpWBGP7KUh5+R110JZrSXmmONo5veIWrvyzJZCrg9bzApO8KTEnF9KZ7ATwCLrsmnPGD+83AhAjhShWNLE6Cza4llyxq7CNWhvbm8Z3/ASPDoGZDI11ooYjM1MXpQERZfun2", 92, 31, [[() => _0x2c21f5], [() => _0xbbb1d4], [() => _0xf58eb0], [() => _0xd00d2f]], [_0x610de7, _0x9e0d9e, _0xddb3a6]);
 }
-function calculateDamage(_0xa6a526, _0x8cfa6d, _0xc823e3) {
-  return _$vmd33e48("SRfSX2iRy+42WGeyaiMZ3JA3cbDwMXO2+j+AzBE7y51RGZ2I+ClbjsL3LWDcFhDKhsMBQISB3KhKzxVcpOkIcs77KViIue9e/4G99Cxln95WjD9QEFGT1h5gfw1z09Nov4/5IIVJe67iF0nEX8tvaqbjIWTgcj9mqu81fMBNgDKuG0l4qN1Lj9On3RRMhbu61khR8DBxs/d9esUMQJ3kLmSr2RI4ao3dAzd7odwUQ5DGAFuAwBdCnMoMQ5/wLXPeBjtpncj7MV6W3f01ZKXeH1aQwRVQlcUeX5/mJHS8AlKd2/woXJ+8+CBBjcH8MHmr8CFpoOEkY6D6KnW7EkWS4i1TibntGU1ut+caQovT/Sx2tvE4ZrDlNmy9C0yVySd3ouMZSH2p2RRCdajkFUONxAZClcAGXZnGD1WV2jJsowJJZ7PYCTFrn9cHPGSp5RVMntYRU5jRElOa3jVptPdRlcgJL2idyfA4Y4HfHz10r/Y8Y6PoIGCm5il/sPxIm98nbpjB+Clci73iIl2Y2gIpeKDzNHC95zJgqv5EvM4dYLr+KlyIvvkeToyh5SFclscKR4bBBlCEwwhciMMecq3yQoGt6A5IbavZDl19s+klXozEElDRyhFUhdtbYKzyMZDe", 174, 45, [[() => Math], [() => _$k6d1bbc]], [_0xa6a526, _0x8cfa6d, _0xc823e3]);
+function _0x634452(_0x99b3d, _0x909195, _0xb5cf67) {
+  return _0x8b4f89("e7LOW+FEYuXvTT/C/Bfp6A43c5g8OcUaDjsS2S554QkQA3PIfOmFSk7r18jEQGjnQfjaSTc2lCNttIaFX5IcznhJIQqKC7eobX68r7WgbtW8bxpOWGlv4VvJSTry+1v8hBmR0EDFCWaSR99EsURqNSNmnNN5S9v0RHXtNlLbrc1b3tRPDQTi3GjhUWL6I2eAVE3NTvaP3xHra2fMk4LvWEpH08vxvxLTEsdNhU8X5ycBO4ekECW0XBxehUuKI3dwDfxm1p4VXTKiMqiiBKnOqc+bX4xpCrDnTYjZaO4hJcNPColWqJ31nNPClb3Xy858r6Alts/vf3MAtIaDzmBqRaCTZ7WBrDmO4VnxwpxJNHX5tHNTuUO23H9mrWy8wYR5j8/0U6nEfjm1Obk4SlO7YuTK2PoBPDxjZ8rllc+g+1HAQe6BZWjf8JgwcmkCHT1azFFijY/fo+wFHnTHZybxyIxAwppdPRxTzgu3ESKKFBkSz5piAmIHL0EMx3PvhosknMReVfbRYc5mX5pziyIoOJg03wFsm8KkOV1FmcUg/WIOItCzSPMXiM5H0OmRSlTazCW029fWvt8Ox2ZWNliDGcTJ7PeizSWq6RU9V+Jj+iSy0hCELz/ufkpWYPKY", 55, 39, [[() => Math], [() => _0x2c21f5]], [_0x99b3d, _0x909195, _0xb5cf67]);
 }
-function deriveSessionToken(_0xafa1ea, _0xcd1b72) {
-  return _$vmd33e48("J0fNO1aNtfscdI+06iFZkswDA0YKfT1+wANDzNIZYar0H0t85orFNmibzwQ+MRVlHFeT0A5JzS9q85fcImm1+kRvm8j2JVWDuO1zMeSmjVppp+lDNvyvXQ/Hgm0GvUGA0j/rGEZ1oZbrnW+k2hFJhvw9hPCu7S1utLPUuUIJUZrkC3uvMkX1JliLu7TJYZnSDEeDxL68Zb4AQ4fMFhloVbRfi7jmEQWVL7sPRHqx7WKfjdMQTo3NChBMOFxiqfE6gO8TDjZllcb4Lx915WE5cqznJmCYvnU/0qJTaPJBOorU/ytYgvUEDqh7r+QaVclVZDdzsO4tae4rmje8AkmR3mT6RKjWBTVmnItwJGqh2RJMhbcIPn24/kCTwgxTj+kvdJ3D+CZQhbb4Hk+FrPY/YIrXFlCN2w1UkNIfXKLsMXrU6htMYK3QBjpjn9QPQXmi6SdnttkLX4jgJmep5DiXyAI3bpjA4yNCiLnzIVqX3QI/a6nwLXet7jVzsOxUmdAbeJW76BNFfbzYCDF0q/UZVpDdA0J2vf07gMUXSZLQN2Kx3wkwZpXA9i5LisTzJ2603gFTlc4HW4/GEU2c5jNxuwwvW4224wVDeKDJHE+Bu/osZ6bgGE2Y3it1oPowb8EPVHO92RA3c5bS+yxsmtEMQnqn9jBju+UrcLH/PILMEVy0yvslQIKj5A5LerTkN1iEzhFDlrb4PXjWBVOM0AV7qvcETnimwwUiaJjTGClx9uocVpbQAV+NzwRTksA4abP/RGmNw+IlU5q96xlAisLlKGyk6yBemN0YcKbnPGSxBEqWt+sYQ3Wjxg07f7LdB0uUvPIzYbjsO36x8Vlmwg9LmucHO2iTxfc2XYut4iJkmdAER4PF/j9tuwBRkcsEW7fqMV+YrucDR2yo2hlEbLnhIlyS0xJeiM0aRpvSHGCh8TqBr9kYM2WB0P89XYLKBDlnuuY1Z4rdGkK64yJksvtEisLlK1+IteQASG+v4QZLicT0N3O17i19q/AkYbQHSZPSJE9+qNYVMGaP3fgiaLfZF0yf1QEodqf+RovHDFeZ5zpxn9LuLlCFtOAbT4G69zlnnM4FV5jPG06V0w1Ko/84bMznG0hzpdMWPWuEwgJEebDkJ2Ol3htNm+A4cavkO5fKET93jsfjLVOIvfkvTpHPHiZ3sOsrba34MGe3/16VwhtYlbvtGlJ5", 164, 43, [[() => _$k6d1bbc], [() => _$d3a2163], [() => _0xd0ba29]], [_0xafa1ea, _0xcd1b72]);
+function _0xd6307a(_0xd1a935, _0xb70ea4) {
+  return _0x8b4f89("QexNC1E0cjiUVV2WJhev2PjdXV9dIPbRz8JsT4JtGc7CTys0cBWZNoKXKziQvZwFM3ZMJyUcmo/1TC5dp67lYsgV8P2Iye2HuRLrEB2q978tKXBXcRNrBDSFvUYGQ7PPD2roW4GM3lnW8aFyKjNzMCBOpp1frtj/FexDFa/maPfhLHb89j+/QMiBlV5KRvjX8aiqvX8PZ+hwKTmqxscWpaN2PKeVHIoJLcRm1d8mHJPdafGquitD6DCx84CcYcWCqueSQlJD2wQkAVGZd86w3ykwZ+RWDAJEhoLcG5mLT8iYKSHqbkcl6zV8bg1n2kQslis/zKit1aoFHeVert83pNymsuErMmTDWThH7EDNqa7Szdh2Tjc+yZf1zbb5F79ZgoStpM+uyBaid84oJAjxucJSgqF5htTiRgIVrt50SiZZBzNsQcfOqadF7YVQNojDWGCRHr5HAk0+VXfYG2HFgWrsmTJguQtUV1hyKn0LW49tDGZwJBd2mVWebQ+daPb46F7OpYTARvARgI5XxXAcBTN2vkX/ErotWtHO6HRJbBOlE4e870TrnVNH4DJr4BmzuSD4p7GO4sR0QUPwrQQ6te+Ky4K6G8gnBmz+/YCN6f8JU+q0AB4XoZpVZvGTIgBPRJslav5s+t6+O6denl9B1uI3gZpHJBmO4FFRUtoTq2JyH9YRZDNm2PCXEHZnxD2ur8UHRPM4lZ5q/cCWNpTdK00UvTrfHttyXfKo+Uwh9ApWZAIh+hWps/bkVncd6HUiH6Bit7JAxnLvkguikgtYYbcSooGTRm4Z12TJD4XA76i43hSHsuls0sZj5F7fPMV/BTRvoHnGktHN2/XOuCYoNLDRuUj86RvEbG2v1MpJBvnFlB7lTz7AYYvmdhGMm1b46Eq7LeZVn2CpRuA/2i9XcGwFNeQoLUVyKZc7uONSXELug5okABFSXNniQ/TIhaQLUPfKWYOtIBay8qWebCpE7d8av0PZ9TaVsudeRzWAiDaK1+Zdn12hfdhuHMgFS6zJJP3to3lXligg/sdj4CCop7lWYSYP9cmQuzaU8rozenRMDGXZuyL03ROOZtXfgjN9txKJLk/cAB/80tgZml73wA1DUkHLMV2RNKqwwK3X6W4Sr9sQ3BnG963U/YKzqKwDIT+7PLHIcQErNofodSYYsXSigJC987s8eXyJ2hGQB2j56TugYcM/RQ==", 151, 7, [[() => _0x2c21f5], [() => _0xf58eb0], [() => _0x9b667e]], [_0xd1a935, _0xb70ea4]);
 }
-const _$p62f401 = function (n) {
-  return (n | 0) + (typeof globalThis === "object" ? 2 : 4);
-}(470);
-const _$k6af9a9 = function (a, m) {
-  const r = [];
-  for (let i = 0; i < a.length; i++) {
-    r.push(a[i] ^ m);
+const _0x2c9e79 = function (_0x13c1ba) {
+  return (_0x13c1ba | 0) + (typeof globalThis === "object" ? 2 : 4);
+}(824);
+const _0xf599f = function (_0xaf17ea, _0x7d59f8) {
+  const _0xdbb8d8 = [];
+  for (let _0x118d37 = 0; _0x118d37 < _0xaf17ea.length; _0x118d37++) {
+    _0xdbb8d8.push((_0xaf17ea[_0x118d37] ^ _0x7d59f8) >>> 0);
   }
-  return r;
-}([18004, 28142, 798], 1873);
-function createInitialState(_0x245dda, _0x6dfad = (_$k6af9a9[1] ^ 13352) + (_$k6af9a9[1] & 13352) * 2 - 40615) {
-  let _0x175e6e;
-  let _0xbb512;
-  let _$std90b86 = 49423;
-  while (_$std90b86 !== 39708) {
-    switch (_$std90b86) {
-      case 50906:
-        _0xbb512 = 324508639;
-        _$std90b86 = 65416;
+  return _0xdbb8d8;
+}([1376169178, 1376159584, 1376184720, 1140423565, 590214135], 1376185823);
+function _0x7f4c4f(_0x75ad1b, _0x6c8c9a = (_0xf599f[0] | 9863) + (_0xf599f[0] & 9863) - 26444) {
+  let _0xb06028;
+  let _0x719dab;
+  let _$std72481 = 22339;
+  while (_$std72481 !== 32397) {
+    switch (_$std72481) {
+      case 48062:
+        _0x719dab = (_0xf599f[3] ^ 44567949) >>> 0;
+        _$std72481 ^= 60219;
         break;
-      case 49423:
-        _0x175e6e = [];
-        _$std90b86 = 50906;
-        break;
-      case 65416:
-        for (let _0x1a724a = 0; _0x1a724a < _0x6dfad; _0x1a724a++) {
-          _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
-          const _0x4deae2 = (_0xbb512 % ((_$k6af9a9[0] ^ 9863) + (_$k6af9a9[0] & 9863) * 2 - 24508) / ((_$k6af9a9[1] ^ 7038) + (_$k6af9a9[1] & 7038) * 2 - 33365) - 1) * ((_$k6af9a9[0] ^ 5281) + (_$k6af9a9[0] & 5281) * 2 - 21912);
-          _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
-          const _0x1df720 = (_0xbb512 % ((_$k6af9a9[2] ^ 15855) + (_$k6af9a9[2] & 15855) * 2 - 14958) / ((_$k6af9a9[1] ^ 3594) + (_$k6af9a9[1] & 3594) * 2 - 29921) - 1) * ((_$k6af9a9[0] ^ 8077) + (_$k6af9a9[0] & 8077) * 2 - 24714);
-          const _0x91e3b = -((_$k6af9a9[0] ^ 15216) + (_$k6af9a9[0] & 15216) * 2 - 31851) - _0x1a724a % ((_$k6af9a9[1] ^ 3990) + (_$k6af9a9[1] & 3990) * 2 - 31277) * 1.8;
-          const _0xce4c98 = (_$k6af9a9[0] ^ 14825) + (_$k6af9a9[0] & 14825) * 2 - 31463 + _0x1a724a % ((_$k6af9a9[2] ^ 5972) + (_$k6af9a9[2] & 5972) * 2 - 7066);
-          _0x175e6e.push({
-            x: _0x4deae2,
-            y: _0x1df720,
-            z: _0x91e3b,
-            speed: _0xce4c98
-          });
-        }
-        _$std90b86 = 6123;
-        break;
-      case 6123:
+      case 35137:
         return {
-          playerId: _0x245dda,
+          playerId: _0x75ad1b,
           playerX: 0,
           playerY: 0,
-          hp: (_$k6af9a9[0] ^ 5759) + (_$k6af9a9[0] & 5759) * 2 - 22304,
-          shield: (_$k6af9a9[1] ^ 8076) + (_$k6af9a9[1] & 8076) * 2 - 35363,
+          hp: (_0xf599f[0] ^ 12088) - (~_0xf599f[0] & 12088) * 2 - 4457,
+          shield: (_0xf599f[2] | 5520) * 2 - (_0xf599f[2] ^ 5520) - 6583,
           score: 0,
           wave: 1,
           ticks: 0,
           hits: 0,
-          obstacles: _0x175e6e,
-          sessionToken: deriveSessionToken(_0x245dda, 1),
-          scoreSignature: computeScoreSignature(0, 0, 0)
+          obstacles: _0xb06028,
+          sessionToken: _0xd6307a(_0x75ad1b, 1),
+          scoreSignature: _0xfc82ea(0, 0, 0)
         };
+      case 22339:
+        _0xb06028 = [];
+        _$std72481 ^= 60669;
+        break;
+      case 20613:
+        for (let _0xad15f0 = 0; _0xad15f0 < _0x6c8c9a; _0xad15f0++) {
+          _0x719dab = Math.imul(_0x719dab, (_0xf599f[3] ^ 300347487) >>> 0) + ((_0xf599f[4] ^ 1296428407) >>> 0) >>> 0;
+          const _0x147473 = (_0x719dab % ((_0xf599f[2] ^ 15855) - (~_0xf599f[2] & 15855) * 2 + 16752) / ((_0xf599f[1] | 11212) + (_0xf599f[1] & 11212) - 37539) - 1) * ((_0xf599f[0] ^ 15216) + (_0xf599f[0] & 15216) * 2 - 31847);
+          _0x719dab = Math.imul(_0x719dab, (_0xf599f[3] ^ 300347487) >>> 0) + ((_0xf599f[3] ^ 764503309) >>> 0) >>> 0;
+          const _0xfd12df = (_0x719dab % ((_0xf599f[1] ^ 7826) + (_0xf599f[1] & 7826) * 2 - 33153) / ((_0xf599f[0] ^ 5759) + (_0xf599f[0] & 5759) * 2 - 21404) - 1) * ((_0xf599f[1] | 2150) * 2 - (_0xf599f[1] ^ 2150) - 29469);
+          const _0xa5b1e5 = -((_0xf599f[2] | 12833) + (_0xf599f[2] & 12833) - 13926) - _0xad15f0 % ((_0xf599f[0] | 9930) + (_0xf599f[0] & 9930) - 26535) * 1.8;
+          const _0xd83214 = (_0xf599f[1] | 14231) * 2 - (_0xf599f[1] ^ 14231) - 41551 + _0xad15f0 % ((_0xf599f[1] ^ 3929) - (~_0xf599f[1] & 3929) * 2 - 23389);
+          _0xb06028.push({
+            x: _0x147473,
+            y: _0xfd12df,
+            z: _0xa5b1e5,
+            speed: _0xd83214
+          });
+        }
+        _$std72481 ^= 55748;
+        break;
+      case 14764:
+        _$std72481 ^= 26921;
+        break;
     }
   }
 }
-function stepSimulation(_0xcdb8a8, _0xe68b22, _0xaf28b6, _0x27bf7f) {
-  let _0xabd662;
-  let _$st98e620 = 46061;
-  while (_$st98e620 !== 42873) {
-    switch (_$st98e620) {
-      case 46061:
-        _0xcdb8a8.ticks += 1;
-        _$st98e620 = 41977;
-        break;
-      case 1753:
-        _0xcdb8a8.scoreSignature = computeScoreSignature(_0xcdb8a8.score, _0xcdb8a8.ticks, _0xcdb8a8.hits);
-        _$st98e620 = 42873;
-        break;
-      case 29695:
-        _0xabd662 = 1 + Math.floor(_0xcdb8a8.score / ((_$k6af9a9[0] ^ 14281) + (_$k6af9a9[0] & 14281) * 2 - 30426));
-        _$st98e620 = 45267;
-        break;
-      case 45267:
-        if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xabd662 !== _0xcdb8a8.wave) {
-          _0xcdb8a8.wave = _0xabd662;
-          _0xcdb8a8.sessionToken = deriveSessionToken(_0xcdb8a8.playerId, _0xcdb8a8.wave);
-        }
-        _$st98e620 = 1753;
-        break;
-      case 44378:
-        _0xcdb8a8.playerY = Math.max(-((_$k6af9a9[1] ^ 6669) + (_$k6af9a9[1] & 6669) * 2 - 33990), Math.min((_$k6af9a9[1] ^ 14231) + (_$k6af9a9[1] & 14231) * 2 - 41552, _0xcdb8a8.playerY + _0x27bf7f * ((_$k6af9a9[2] ^ 12753) + (_$k6af9a9[2] & 12753) * 2 - 13847) * _0xe68b22));
-        _$st98e620 = 60042;
-        break;
-      case 60042:
-        for (let _0x7ab608 = 0; _0x7ab608 < _0xcdb8a8.obstacles.length; _0x7ab608++) {
-          const _0xe091e8 = _0xcdb8a8.obstacles[_0x7ab608];
-          _0xe091e8.z += _0xe091e8.speed * _0xe68b22;
-          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xe091e8.z > (_$k6af9a9[0] ^ 1247) + (_$k6af9a9[0] & 1247) * 2 - 17888) {
-            _0xe091e8.z = -((_$k6af9a9[0] ^ 12088) + (_$k6af9a9[0] & 12088) * 2 - 28661);
-            _0xcdb8a8.score += (_$k6af9a9[2] ^ 4762) + (_$k6af9a9[2] & 4762) * 2 - 5855;
+function _0xf28fc(_0x1877a9, _0x23ba09, _0x47aa24, _0x5b562f) {
+  let _0xc605e;
+  let _$staf3e6c = 58423;
+  while (_$staf3e6c !== 33279) {
+    switch (_$staf3e6c) {
+      case 63932:
+        for (let _0x13aef3 = 0; _0x13aef3 < _0x1877a9.obstacles.length; _0x13aef3++) {
+          const _0xd3f9bb = _0x1877a9.obstacles[_0x13aef3];
+          _0xd3f9bb.z += _0xd3f9bb.speed * _0x23ba09;
+          if ((_0x2c9e79 * (_0x2c9e79 + 1) & 1) === 0 && _0xd3f9bb.z > (_0xf599f[2] ^ 3353) + (_0xf599f[2] & 3353) * 2 - 4452) {
+            _0xd3f9bb.z = -((_0xf599f[1] ^ 2717) - (~_0xf599f[1] & 2717) * 2 - 24538);
+            _0x1877a9.score += (_0xf599f[1] | 7871) * 2 - (_0xf599f[1] ^ 7871) - 35188;
           }
-          const _0x7c10f1 = _0xe091e8.x - _0xcdb8a8.playerX;
-          const _0xab6d3 = _0xe091e8.y - _0xcdb8a8.playerY;
-          const _0xaf9b90 = _0xe091e8.z;
-          const _0x9f8829 = Math.sqrt(_0x7c10f1 * _0x7c10f1 + _0xab6d3 * _0xab6d3 + _0xaf9b90 * _0xaf9b90);
-          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0x9f8829 < 1.65) {
-            const _0xde3ee4 = calculateDamage(_0x9f8829, _0xe091e8.speed, _0xcdb8a8.shield);
-            if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xde3ee4 > 0) {
-              _0xcdb8a8.hp = Math.max(0, _0xcdb8a8.hp - _0xde3ee4);
-              _0xcdb8a8.shield = Math.max(0, _0xcdb8a8.shield - ((_$k6af9a9[0] ^ 7998) + (_$k6af9a9[0] & 7998) * 2 - 24639));
-              _0xcdb8a8.hits += 1;
-              _0xe091e8.z = -((_$k6af9a9[0] ^ 13196) + (_$k6af9a9[0] & 13196) * 2 - 29769);
+          const _0x8da8e = _0xd3f9bb.x - _0x1877a9.playerX;
+          const _0xcb0110 = _0xd3f9bb.y - _0x1877a9.playerY;
+          const _0x72e282 = _0xd3f9bb.z;
+          const _0xdc6107 = Math.sqrt(_0x8da8e * _0x8da8e + _0xcb0110 * _0xcb0110 + _0x72e282 * _0x72e282);
+          if ((_0x2c9e79 * _0x2c9e79 * 7 - 1) % 7 !== 0 && _0xdc6107 < 1.65) {
+            const _0xfa05c = _0x634452(_0xdc6107, _0xd3f9bb.speed, _0x1877a9.shield);
+            if (_0x2c9e79 * (_0x2c9e79 + 1) * (_0x2c9e79 + 2) % 6 === 0 && _0xfa05c > 0) {
+              _0x1877a9.hp = Math.max(0, _0x1877a9.hp - _0xfa05c);
+              _0x1877a9.shield = Math.max(0, _0x1877a9.shield - ((_0xf599f[1] | 16056) * 2 - (_0xf599f[1] ^ 16056) - 43379));
+              _0x1877a9.hits += 1;
+              _0xd3f9bb.z = -((_0xf599f[0] | 1544) * 2 - (_0xf599f[0] ^ 1544) - 18117);
             }
           }
         }
-        _$st98e620 = 29695;
+        _$staf3e6c ^= 20848;
         break;
-      case 41977:
-        _0xcdb8a8.playerX = Math.max(-((_$k6af9a9[2] ^ 1230) + (_$k6af9a9[2] & 1230) * 2 - 2323), Math.min((_$k6af9a9[2] ^ 12833) + (_$k6af9a9[2] & 12833) * 2 - 13926, _0xcdb8a8.playerX + _0xaf28b6 * ((_$k6af9a9[2] ^ 14084) + (_$k6af9a9[2] & 14084) * 2 - 15178) * _0xe68b22));
-        _$st98e620 = 44378;
+      case 54271:
+        _0x1877a9.scoreSignature = _0xfc82ea(_0x1877a9.score, _0x1877a9.ticks, _0x1877a9.hits);
+        _$staf3e6c ^= 20992;
+        break;
+      case 37626:
+        if ((_0x2c9e79 * (_0x2c9e79 + 1) & 1) === 0 && _0xc605e !== _0x1877a9.wave) {
+          _0x1877a9.wave = _0xc605e;
+          _0x1877a9.sessionToken = _0xd6307a(_0x1877a9.playerId, _0x1877a9.wave);
+        }
+        _$staf3e6c ^= 16645;
+        break;
+      case 24520:
+        _0x1877a9.playerX = Math.max(-((_0xf599f[0] ^ 13196) + (_0xf599f[0] & 13196) * 2 - 29831), Math.min((_0xf599f[0] | 14315) + (_0xf599f[0] & 14315) - 30950, _0x1877a9.playerX + _0x47aa24 * ((_0xf599f[1] | 6533) * 2 - (_0xf599f[1] ^ 6533) - 33851) * _0x23ba09));
+        _$staf3e6c ^= 57859;
+        break;
+      case 34958:
+        _$staf3e6c ^= 55110;
+        break;
+      case 48587:
+        _0x1877a9.playerY = Math.max(-((_0xf599f[1] | 4849) + (_0xf599f[1] & 4849) - 32170), Math.min((_0xf599f[1] ^ 10351) - (~_0xf599f[1] & 10351) * 2 - 16970, _0x1877a9.playerY + _0x5b562f * ((_0xf599f[0] | 8761) * 2 - (_0xf599f[0] ^ 8761) - 25397) * _0x23ba09));
+        _$staf3e6c ^= 17527;
+        break;
+      case 58423:
+        _0x1877a9.ticks += 1;
+        _$staf3e6c ^= 48127;
+        break;
+      case 43212:
+        _0xc605e = 1 + Math.floor(_0x1877a9.score / ((_0xf599f[0] ^ 11697) - (~_0xf599f[0] & 11697) * 2 - 4448));
+        _$staf3e6c ^= 14902;
         break;
     }
   }
 }
-function createAsteroidField(_0x83ef4b) {
-  const _0x32822 = new IcosahedronGeometry(0.55, 0);
-  const _0x6f1e5e = new MeshStandardMaterial({
+function _0xfdb4cf(_0x8dff9) {
+  const _0x278676 = new IcosahedronGeometry(0.55, 0);
+  const _0xc71a65 = new MeshStandardMaterial({
     color: 6583435,
     roughness: 0.65,
     metalness: 0.25
   });
-  const _0xf356d4 = new InstancedMesh(_0x32822, _0x6f1e5e, _0x83ef4b);
-  const _0x3dd6d4 = new Object3D();
-  function _0x876124(_0x2d0a9f, _0xe2b62c) {
-    for (let _0x971e65 = 0; _0x971e65 < _0x2d0a9f.length; _0x971e65++) {
-      const _0x5e6109 = _0x2d0a9f[_0x971e65];
-      _0x3dd6d4.position.set(_0x5e6109.x, _0x5e6109.y, _0x5e6109.z);
-      _0x3dd6d4.rotation.set(_0xe2b62c * 0.7 + _0x971e65 * 0.1, _0xe2b62c * 0.5 + _0x971e65 * 0.2, 0);
-      _0x3dd6d4.updateMatrix();
-      _0xf356d4.setMatrixAt(_0x971e65, _0x3dd6d4.matrix);
+  const _0xb98df9 = new InstancedMesh(_0x278676, _0xc71a65, _0x8dff9);
+  const _0xd83e11 = new Object3D();
+  function _0xe2ce37(_0xb89fff, _0x2656ce) {
+    for (let _0x4e377b = 0; _0x4e377b < _0xb89fff.length; _0x4e377b++) {
+      const _0x3b4fe9 = _0xb89fff[_0x4e377b];
+      _0xd83e11.position.set(_0x3b4fe9.x, _0x3b4fe9.y, _0x3b4fe9.z);
+      _0xd83e11.rotation.set(_0x2656ce * 0.7 + _0x4e377b * 0.1, _0x2656ce * 0.5 + _0x4e377b * 0.2, 0);
+      _0xd83e11.updateMatrix();
+      _0xb98df9.setMatrixAt(_0x4e377b, _0xd83e11.matrix);
     }
-    _0xf356d4.instanceMatrix.needsUpdate = true;
+    _0xb98df9.instanceMatrix.needsUpdate = true;
   }
   return {
-    mesh: _0xf356d4,
-    updateInstances: _0x876124
+    mesh: _0xb98df9,
+    updateInstances: _0xe2ce37
   };
 }
-const _$sba1f90 = ["U2BseHhYQloYDamssbiBid7zh+Xt+/ndxYHc3yMkKnclPQsWETYManZ4TExOWO6hrLazn8SIsu7m5v/hl6/I1sIwKzUzTRAaG0MqdUljFS1WWECyrbOxz46NlZL4pejH5cXR3o9HMDAxNUoOHRxgLyk5aSFSaEDv9eGvpdfviKeF5fH+tJCGj5aEamh8ZUBSQFNSeG1zPlp8SFdW7O/+4/7ZwtDU/ens8eXDzNKbN2dqeWRFVFRNBX5keSAMQVdEQKWjuLGJxsLYgeXw9eHHyM6ZmWsqMiQCCQ1aWSwtLjkgHQIRFLiCvra2j5Hc367x0Oz+2MGUjUUvLQUDAxYXAxlmbDspDVZNV1uvoKi8gYmtmIb57eW2hYjM1dcpKQg+NR4vGgB/b2c4OwpVWVb676SwoZuInJXq7K26ooKVl4y6NA==", "Snl1YWFBW0MBFLC1qKGYkMfqnvz04uDE3JjFxjo9M248JBIPCC8Vc29hVVVXQfe4ta+qht2Rq/f//+b4jrbRz9spMiwqVAkDAlozbFB6DDRPQVmrtKqo1peUjIvhvPHe/NzIx5ZeKSkoLFMXBAV5NjAgcDhbSEC3pfikuJyYx9PJ8fnxpcfWyIneBixrNFdUWVJfPC0kJBZEbEpHsPXu7uPQmoCevOzv76DF79OCLn5zYHlGU1RGPyoSdW9WDwddSLa+gaKYkJTB1bPs4O+ElomOmmBxZH9YRkBPSiUyPjsgCzFUSLfs5qWpnZ2AntTx9e/5koCE2TMya2t6W0VfQkkgNTA/GB8WDxvn8/7GgZua08vx8ujgxJGFg8c8JG89KBYeIQJ4cHQtKFdbS0uyrJqvp52PyM/1/fnu+p3J48/HNz4wYVRPSFFEMysrPB4XAipMvoKCvZeWu4yG+u6ns6nG3sGZfDwpLScBWk9MPy43Nj4SFgQf+OLt4+DVm5WHjbCxovvkysrSzXp2ZXxZSUFJUBhg"];
-const _$cc18cf0 = /* @__PURE__ */Object.create(null);
-function _$dc50dc9(i) {
-  const idx = i - 963;
-  if (_$cc18cf0[idx] !== undefined) {
-    return _$cc18cf0[idx];
+const _0x19cbde = ["HU+MFX/ieNtBvtVMjy+eGmhYM4aqnZOUamkx+azjuMfI3XHCSacQd7PurvOF6n6V9Cb6HtysbgHbqtSMwD1VL9Mmshi06e/Xl9c3Zw7dP+RWxv6n25nfaITqJ84/oHuDNnMXWuMvQ0mrW4sNE4U0SXx9SUSi3jbbpjPrDHRFLYeav0vOP/ByIZYQ/O/r+sH1FXqX1zNrLTWH8Jagi8TBJUaUJZsf9sWIz3OzTKlS2SjeRNGxvpi+8ihMuCj/pklONzoxAl/LS+EbsGtWRVUhVhM8reg8Ftz/q+HR64ZEAzV8muljlizegStKBEzwZlernhTS8bXBnFxGf61Y6CPKHqAdluXMpYEDKvsfwjuWCLTOgRBT4lnJY7IkEqIWixt3E1nmDjXWG9b87F0loN+Y8Som5BDc5P6iH2hLBdfyN0hFqpo=", "mNcTYRZe41PMFnK6NJkHhBMgBKSBsXCKaX0S69Ov06/9n6COkHM/s3o6SVswIjVZBQTv4APgKUluCkcMTZvAp1aWMZQNk6YTXusUEVm1WD7JRk1DMj0MLlcKFPTw5o5jA5XGlqrT8I94ZWIxwsHPoZFfeAB76AbOHqBckPdj5C8UHl+xSt4hmhsmkOSB5oDP0zq4GY0U4KRRU8SanG/BOLsCrF4nUVhM+CimrxbqinZ5PNarp4qk6jxBroUskVs1nN2YtLyXfmZ1DLlBqdW95Mn+MFClLLQTixngn1kKIAwKZZUJL5sPwqcIRR8MARjiIKAzd38VzutG4x1jqdQPt2XeTj8hPhA7fZzRG6QlzjlcPWN5DDfOJsVMiQHiuc7F1HXQTPQ/tg69uHxDJFjtTu8dH90QuqQfovZr6lWO3x8cxBWqB962RQnM+C98kNIQqgu8LkcDWB8SDz30/cX687BabPB4gIjMLq49hXUs+plbZlJeqflgnz/xuUndiDsbDgBEXY2QAsTHy7Pq/druO0SgIbZNvQ=="];
+const _0xbf73f = /* @__PURE__ */Object.create(null);
+function _0x98a389(_0x3c77b1) {
+  const _0xbb6723 = _0x3c77b1 - 963;
+  if (_0xbf73f[_0xbb6723] !== undefined) {
+    return _0xbf73f[_0xbb6723];
   }
-  const b64 = _$sba1f90[idx];
-  let bytes;
+  const _0x5bbe4e = _0x19cbde[_0xbb6723];
+  let _0x6a2be9;
   if (typeof Buffer !== "undefined") {
-    bytes = Buffer.from(b64, "base64");
+    _0x6a2be9 = Buffer.from(_0x5bbe4e, "base64");
   } else {
-    const bin = atob(b64);
-    bytes = new Uint8Array(bin.length);
-    for (let j = 0; j < bin.length; j++) {
-      bytes[j] = bin.charCodeAt(j);
+    const _0x90616a = atob(_0x5bbe4e);
+    _0x6a2be9 = new Uint8Array(_0x90616a.length);
+    for (let _0x412233 = 0; _0x412233 < _0x90616a.length; _0x412233++) {
+      _0x6a2be9[_0x412233] = _0x90616a.charCodeAt(_0x412233);
     }
   }
-  const key = 79 + idx * 7 & 255;
-  const out = new Uint8Array(bytes.length);
-  for (let j = 0; j < bytes.length; j++) {
-    out[j] = bytes[j] ^ (key ^ j * 7 + 63 & 255) & 255;
+  const _0xeb9e8c = 79 + _0xbb6723 * 13 & 255;
+  const _0x75440f = new Uint8Array(_0x6a2be9.length - 1);
+  let _0xd4a72b = _0x6a2be9[0];
+  for (let _0x412233 = 0; _0x412233 < _0x75440f.length; _0x412233++) {
+    const _0x793e12 = _0x6a2be9[_0x412233 + 1];
+    const _0x401a34 = _0x793e12 ^ _0xd4a72b + _0xeb9e8c + _0x412233 * 19 & 255;
+    _0x75440f[_0x412233] = _0x401a34;
+    _0xd4a72b = _0x401a34 + _0x793e12 + 17 & 255;
   }
-  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
-  _$cc18cf0[idx] = str;
-  return str;
+  const _0xa48116 = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(_0x75440f) : Buffer.from(_0x75440f).toString("utf8");
+  _0xbf73f[_0xbb6723] = _0xa48116;
+  return _0xa48116;
 }
-function getShieldShaderSpec() {
+function _0x3358a8() {
   return {
-    vertexShader: _$dc50dc9(963),
-    fragmentShader: _$dc50dc9(964)
+    vertexShader: _0x98a389(963),
+    fragmentShader: _0x98a389(964)
   };
 }
-function createShieldMaterial() {
-  let _0xb599af;
-  let _$std43d01 = 61164;
-  while (_$std43d01 !== 33770) {
-    switch (_$std43d01) {
-      case 61164:
-        _0xb599af = getShieldShaderSpec();
-        _$std43d01 = 47896;
+function _0xb1828f() {
+  let _0x88409;
+  let _$st9fccb5 = 45649;
+  while (_$st9fccb5 !== 16297) {
+    switch (_$st9fccb5) {
+      case 45649:
+        _0x88409 = _0x3358a8();
+        _$st9fccb5 ^= 57451;
         break;
-      case 47896:
+      case 60465:
+        _$st9fccb5 ^= 54168;
+        break;
+      case 21050:
         return new ShaderMaterial({
           transparent: true,
           uniforms: {
@@ -664,336 +684,355 @@ function createShieldMaterial() {
               value: 0
             }
           },
-          vertexShader: _0xb599af.vertexShader,
-          fragmentShader: _0xb599af.fragmentShader
+          vertexShader: _0x88409.vertexShader,
+          fragmentShader: _0x88409.fragmentShader
         });
     }
   }
 }
-const _$pa93568 = function (n) {
-  return (n | 0) + (typeof globalThis === "object" ? 2 : 4);
-}(281);
-const _$kdd936b = function (a, m) {
-  const r = [];
-  for (let i = 0; i < a.length; i++) {
-    r.push(a[i] ^ m);
+const _0xe4d874 = function (_0xaa4056) {
+  return (_0xaa4056 | 0) + (typeof globalThis === "object" ? 2 : 4);
+}(189);
+const _0x8ed3d = function (_0x8576ee, _0x97a1cc) {
+  const _0x88800e = [];
+  for (let _0x5d672c = 0; _0x5d672c < _0x8576ee.length; _0x5d672c++) {
+    _0x88800e.push((_0x8576ee[_0x5d672c] ^ _0x97a1cc) >>> 0);
   }
-  return r;
-}([13818, 24736, 5427], 418);
-const _$sdfc402 = ["h5rz0MA=", "i4Xh", "kYzl18kiJg==", "sJDl19oSJhJt", "rA==", "jq7b6eQ1DQ==", "sQ==", "vA==", "pw==", "e3EBLSPbqZrx", "Y0M2BAnJ/9Ck", "eFgtHxLE4tu5tg=="];
-const _$c788b0a = /* @__PURE__ */Object.create(null);
-function _$d41b084(i) {
-  const idx = i - 657;
-  if (_$c788b0a[idx] !== undefined) {
-    return _$c788b0a[idx];
+  return _0x88800e;
+}([1622578562, 1622586843, 1622583518, 1969064907, 445651730], 1622581655);
+const _0x93683e = ["vmlVZDJo", "j7bwtw==", "IRCIH3wIchA=", "0HRARC5YJHXnjw==", "EeU=", "erT6dOiI+3Y=", "rUQ=", "l0k=", "O6Q=", "xz4EXzcOYpOYjg==", "ohVS517bfMJSqg==", "BYPrS89flbZ5jnc="];
+const _0x247bba = /* @__PURE__ */Object.create(null);
+function _0xb27f33(_0xe0206c) {
+  const _0x58bd34 = _0xe0206c - 657;
+  if (_0x247bba[_0x58bd34] !== undefined) {
+    return _0x247bba[_0x58bd34];
   }
-  const b64 = _$sdfc402[idx];
-  let bytes;
+  const _0x9b178f = _0x93683e[_0x58bd34];
+  let _0x8f6425;
   if (typeof Buffer !== "undefined") {
-    bytes = Buffer.from(b64, "base64");
+    _0x8f6425 = Buffer.from(_0x9b178f, "base64");
   } else {
-    const bin = atob(b64);
-    bytes = new Uint8Array(bin.length);
-    for (let j = 0; j < bin.length; j++) {
-      bytes[j] = bin.charCodeAt(j);
+    const _0x599daf = atob(_0x9b178f);
+    _0x8f6425 = new Uint8Array(_0x599daf.length);
+    for (let _0x4437bd = 0; _0x4437bd < _0x599daf.length; _0x4437bd++) {
+      _0x8f6425[_0x4437bd] = _0x599daf.charCodeAt(_0x4437bd);
     }
   }
-  const key = 68 + idx * 7 & 255;
-  const out = new Uint8Array(bytes.length);
-  for (let j = 0; j < bytes.length; j++) {
-    out[j] = bytes[j] ^ (key ^ j * 19 + 168 & 255) & 255;
+  const _0x5289a2 = 68 + _0x58bd34 * 11 & 255;
+  const _0x43dbb6 = new Uint8Array(_0x8f6425.length - 1);
+  let _0xcfd15a = _0x8f6425[0];
+  for (let _0x4437bd = 0; _0x4437bd < _0x43dbb6.length; _0x4437bd++) {
+    const _0x82e148 = _0x8f6425[_0x4437bd + 1];
+    const _0xb6f54a = _0x82e148 ^ _0xcfd15a + _0x5289a2 + _0x4437bd * 7 & 255;
+    _0x43dbb6[_0x4437bd] = _0xb6f54a;
+    _0xcfd15a = _0xb6f54a + _0x82e148 + 17 & 255;
   }
-  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
-  _$c788b0a[idx] = str;
-  return str;
+  const _0x3be7a7 = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(_0x43dbb6) : Buffer.from(_0x43dbb6).toString("utf8");
+  _0x247bba[_0x58bd34] = _0x3be7a7;
+  return _0x3be7a7;
 }
-function _0xc3657() {
-  let _0x724e3e;
-  let _0xaebdfc;
-  let _0x4f8a29;
-  let _0xe32d2;
-  let _0x20cf34;
-  let _0x907439;
-  let _0xa46135;
-  let _0x6613b1;
-  let _0x37eae0;
-  let _0x713ca5;
-  let _0x247c98;
-  let _0xc3ff61;
-  let _0x4bd01c;
-  function _0xd53071(_0xa42eba) {
-    const _0x72b0f8 = performance.now();
-    _0xc3ff61 += _0xa42eba;
-    stepSimulation(_0xaebdfc, _0xa42eba, _0x713ca5, _0x247c98);
-    _0x6613b1.position.set(_0xaebdfc.playerX, _0xaebdfc.playerY, 0);
-    _0xa46135.uniforms.uTime.value = _0xc3ff61;
-    _0xa46135.uniforms.uDanger.value = 1 - _0xaebdfc.hp / 100;
-    _0x37eae0.updateInstances(_0xaebdfc.obstacles, _0xc3ff61);
-    _0x20cf34.render(_0x4f8a29, _0xe32d2);
-    _0x4bd01c.push(performance.now() - _0x72b0f8);
-    if (_0x4bd01c.length > 240) {
-      _0x4bd01c.shift();
+function _0xa0b0cb() {
+  let _0xd682f;
+  let _0x8e2ac4;
+  let _0x45a4a4;
+  let _0x282a5e;
+  let _0x52b7cc;
+  let _0x7ac1e3;
+  let _0xf093be;
+  let _0xd880b3;
+  let _0xb5400f;
+  let _0x754a7d;
+  let _0xa54a10;
+  let _0x5e2ed7;
+  let _0x3b3274;
+  function _0xee874a(_0x66a6d1) {
+    const _0x262c19 = performance.now();
+    _0x5e2ed7 += _0x66a6d1;
+    _0xf28fc(_0x8e2ac4, _0x66a6d1, _0x754a7d, _0xa54a10);
+    _0xd880b3.position.set(_0x8e2ac4.playerX, _0x8e2ac4.playerY, 0);
+    _0xf093be.uniforms.uTime.value = _0x5e2ed7;
+    _0xf093be.uniforms.uDanger.value = 1 - _0x8e2ac4.hp / 100;
+    _0xb5400f.updateInstances(_0x8e2ac4.obstacles, _0x5e2ed7);
+    _0x52b7cc.render(_0x45a4a4, _0x282a5e);
+    _0x3b3274.push(performance.now() - _0x262c19);
+    if (_0x3b3274.length > 240) {
+      _0x3b3274.shift();
     }
   }
-  let _0xd7473c;
-  let _0x6d6a9d;
-  function _0xc572c2(_0x187e26) {
-    let _0x4778af;
-    let _$ste7ee8d = 15943;
-    while (_$ste7ee8d !== 8751) {
-      switch (_$ste7ee8d) {
-        case 32783:
-          _0xd7473c = _0x187e26;
-          _$ste7ee8d = 3459;
+  let _0xa42645;
+  let _0x5f6db7;
+  function _0x9ce755(_0xa885e1) {
+    let _0xceb9af;
+    let _$st11cd9a = 48598;
+    while (_$st11cd9a !== 21791) {
+      switch (_$st11cd9a) {
+        case 19909:
+          _0xee874a(_0xceb9af);
+          _$st11cd9a ^= 24004;
           break;
-        case 15943:
-          _0x4778af = Math.min(0.05, (_0x187e26 - _0xd7473c) / ((_$kdd936b[0] ^ 5880) + (_$kdd936b[0] & 5880) * 2 - 18280));
-          _$ste7ee8d = 32783;
-          break;
-        case 12927:
-          _0x6d6a9d = requestAnimationFrame(_0xc572c2);
-          _$ste7ee8d = 8751;
-          break;
-        case 3459:
-          _0xd53071(_0x4778af);
-          _$ste7ee8d = 25692;
-          break;
-        case 25692:
-          if ((_$pa93568 * (_$pa93568 + 1) & 1) === 0 && _0x724e3e) {
-            _0x724e3e.textContent = `HP ${_0xaebdfc.hp} | SHD ${_0xaebdfc.shield} | SCORE ${_0xaebdfc.score} | W${_0xaebdfc.wave} | ${_0xaebdfc.sessionToken} | ${_0xaebdfc.scoreSignature}`;
+        case 4097:
+          if ((_0xe4d874 * _0xe4d874 * 7 - 1) % 7 !== 0 && _0xd682f) {
+            _0xd682f.textContent = `HP ${_0x8e2ac4.hp} | SHD ${_0x8e2ac4.shield} | SCORE ${_0x8e2ac4.score} | W${_0x8e2ac4.wave} | ${_0x8e2ac4.sessionToken} | ${_0x8e2ac4.scoreSignature}`;
           }
-          _$ste7ee8d = 12927;
+          _$st11cd9a ^= 11206;
+          break;
+        case 34593:
+          _$st11cd9a ^= 48358;
+          break;
+        case 48598:
+          _0xceb9af = Math.min(0.05, (_0xa885e1 - _0xa42645) / ((_0x8ed3d[0] ^ 7947) - (~_0x8ed3d[0] & 7947) * 2 - 4386));
+          _$st11cd9a ^= 38772;
+          break;
+        case 15303:
+          _0x5f6db7 = requestAnimationFrame(_0x9ce755);
+          _$st11cd9a ^= 28376;
+          break;
+        case 10914:
+          _0xa42645 = _0xa885e1;
+          _$st11cd9a ^= 26471;
           break;
       }
     }
   }
-  let _0x56c9b4;
-  let _$st943778 = 48991;
-  while (_$st943778 !== 36026) {
-    switch (_$st943778) {
-      case 7760:
-        _0x6613b1 = new Mesh(new OctahedronGeometry(0.8, 1), _0xa46135);
-        _$st943778 = 38686;
+  let _0x18b865;
+  let _$st7187df = 37594;
+  while (_$st7187df !== 55288) {
+    switch (_$st7187df) {
+      case 3138:
+        _0x282a5e.position.set(0, 2.5, (_0x8ed3d[1] ^ 1846) + (_0x8ed3d[1] & 1846) * 2 - 7033);
+        _$st7187df ^= 15898;
         break;
-      case 36633:
-        _0xa46135 = createShieldMaterial();
-        _$st943778 = 7760;
+      case 3791:
+        _0xd880b3 = new Mesh(new OctahedronGeometry(0.8, 1), _0xf093be);
+        _$st7187df ^= 19284;
         break;
-      case 47511:
-        document.body.appendChild(_0x20cf34.domElement);
-        _$st943778 = 64815;
+      case 45276:
+        document.body.appendChild(_0x52b7cc.domElement);
+        _$st7187df ^= 34607;
         break;
-      case 25746:
-        _0xd7473c = performance.now();
-        _$st943778 = 52401;
+      case 14323:
+        _0x7ac1e3 = new DirectionalLight((_0x8ed3d[3] ^ 360247201) >>> 0, 2.2);
+        _$st7187df ^= 44756;
         break;
-      case 21206:
-        _0x20cf34 = new WebGLRenderer({
-          antialias: true
-        });
-        _$st943778 = 50829;
+      case 36048:
+        _0x45a4a4.add(_0x7ac1e3);
+        _$st7187df ^= 21162;
         break;
-      case 34709:
-        _0x37eae0 = createAsteroidField(_0xaebdfc.obstacles.length);
-        _$st943778 = 2291;
+      case 33067:
+        _0x45a4a4 = new Scene();
+        _$st7187df ^= 23645;
         break;
-      case 29614:
-        _0xe32d2.lookAt(0, 0, -((_$kdd936b[1] ^ 1010) + (_$kdd936b[1] & 1010) * 2 - 25834));
-        _$st943778 = 21206;
-        break;
-      case 50829:
-        _0x20cf34.setSize(window.innerWidth, window.innerHeight);
-        _$st943778 = 47511;
-        break;
-      case 773:
-        _0x4f8a29.background = new Color((_$kdd936b[1] ^ 7062) + (_$kdd936b[1] & 7062) * 2 + 297854);
-        _$st943778 = 3605;
-        break;
-      case 24312:
-        _0x4f8a29.add(new AmbientLight(3359061, 0.9));
-        _$st943778 = 36633;
-        break;
-      case 17038:
-        _0x4bd01c = [];
-        _$st943778 = 25746;
-        break;
-      case 35117:
-        _0x4f8a29.add(_0x907439);
-        _$st943778 = 24312;
-        break;
-      case 19437:
-        window.addEventListener(_$d41b084(657), () => {
-          let _$st59701f = 2374;
-          while (_$st59701f !== 35047) {
-            switch (_$st59701f) {
-              case 37163:
-                _0x247c98 = 0;
-                _$st59701f = 35047;
+      case 52141:
+        window.addEventListener(_0xb27f33(659), _0x2f38dd => {
+          let _$st7ac22d = 38060;
+          while (_$st7ac22d !== 42368) {
+            switch (_$st7ac22d) {
+              case 55727:
+                if ((_0xe4d874 * _0xe4d874 * 7 - 1) % 7 !== 0 && (_0x2f38dd.key === _0xb27f33(667) || _0x2f38dd.key === _0xb27f33(665))) {
+                  _0xa54a10 = -1;
+                }
+                _$st7ac22d ^= 31791;
                 break;
-              case 2374:
-                _0x713ca5 = 0;
-                _$st59701f = 37163;
+              case 45900:
+                if (((_0xe4d874 | 1) & 1) === 1 && (_0x2f38dd.key === _0xb27f33(668) || _0x2f38dd.key === _0xb27f33(661))) {
+                  _0x754a7d = 1;
+                }
+                _$st7ac22d ^= 38664;
+                break;
+              case 38060:
+                if (((_0xe4d874 | 1) & 1) === 1 && (_0x2f38dd.key === _0xb27f33(660) || _0x2f38dd.key === _0xb27f33(664))) {
+                  _0x754a7d = -1;
+                }
+                _$st7ac22d ^= 10208;
+                break;
+              case 37778:
+                _$st7ac22d ^= 19005;
+                break;
+              case 9284:
+                if ((_0xe4d874 * _0xe4d874 * 7 - 1) % 7 !== 0 && (_0x2f38dd.key === _0xb27f33(662) || _0x2f38dd.key === _0xb27f33(663))) {
+                  _0xa54a10 = 1;
+                }
+                _$st7ac22d ^= 65003;
                 break;
             }
           }
         });
-        _$st943778 = 12161;
+        _$st7187df ^= 366;
         break;
-      case 13827:
-        _0x247c98 = 0;
-        _$st943778 = 35858;
+      case 20485:
+        _0x8e2ac4 = _0x7f4c4f(_0xb27f33(666), (_0x8ed3d[0] | 7145) * 2 - (_0x8ed3d[0] ^ 7145) - 19878);
+        _$st7187df ^= 53550;
         break;
-      case 25429:
-        _0x713ca5 = 0;
-        _$st943778 = 13827;
-        break;
-      case 54283:
-        _0xaebdfc = createInitialState(_$d41b084(666), (_$kdd936b[1] ^ 4267) + (_$kdd936b[1] & 4267) * 2 - 28501);
-        _$st943778 = 11091;
-        break;
-      case 5418:
-        _0x6d6a9d = requestAnimationFrame(_0xc572c2);
-        _$st943778 = 36026;
-        break;
-      case 2291:
-        _0x4f8a29.add(_0x37eae0.mesh);
-        _$st943778 = 25429;
-        break;
-      case 17036:
-        _0xe32d2.position.set(0, 2.5, (_$kdd936b[1] ^ 15169) + (_$kdd936b[1] & 15169) * 2 - 39994);
-        _$st943778 = 29614;
-        break;
-      case 35858:
-        window.addEventListener(_$d41b084(659), _0x8f3bbe => {
-          let _$stbaa0c1 = 53970;
-          while (_$stbaa0c1 !== 20485) {
-            switch (_$stbaa0c1) {
-              case 33344:
-                if ((_$pa93568 * (_$pa93568 + 1) & 1) === 0 && (_0x8f3bbe.key === _$d41b084(668) || _0x8f3bbe.key === _$d41b084(661))) {
-                  _0x713ca5 = 1;
-                }
-                _$stbaa0c1 = 41905;
-                break;
-              case 37594:
-                if ((_$pa93568 * (_$pa93568 + 1) & 1) === 0 && (_0x8f3bbe.key === _$d41b084(667) || _0x8f3bbe.key === _$d41b084(665))) {
-                  _0x247c98 = -1;
-                }
-                _$stbaa0c1 = 20485;
-                break;
-              case 53970:
-                if ((_$pa93568 * (_$pa93568 + 1) & 1) === 0 && (_0x8f3bbe.key === _$d41b084(660) || _0x8f3bbe.key === _$d41b084(664))) {
-                  _0x713ca5 = -1;
-                }
-                _$stbaa0c1 = 33344;
-                break;
-              case 41905:
-                if ((_$pa93568 * (_$pa93568 + 1) & 1) === 0 && (_0x8f3bbe.key === _$d41b084(662) || _0x8f3bbe.key === _$d41b084(663))) {
-                  _0x247c98 = 1;
-                }
-                _$stbaa0c1 = 37594;
-                break;
-            }
-          }
-        });
-        _$st943778 = 19437;
-        break;
-      case 11091:
-        _0x4f8a29 = new Scene();
-        _$st943778 = 773;
-        break;
-      case 38686:
-        _0x4f8a29.add(_0x6613b1);
-        _$st943778 = 34709;
-        break;
-      case 43406:
-        window.__ORBITAL_BENCH__ = _0x56c9b4;
-        _$st943778 = 5418;
-        break;
-      case 3605:
-        _0xe32d2 = new PerspectiveCamera((_$kdd936b[1] ^ 8990) + (_$kdd936b[1] & 8990) * 2 - 33759, window.innerWidth / window.innerHeight, 0.1, (_$kdd936b[0] ^ 14520) + (_$kdd936b[0] & 14520) * 2 - 27720);
-        _$st943778 = 17036;
-        break;
-      case 48991:
-        _0x724e3e = document.getElementById(_$d41b084(658));
-        _$st943778 = 54283;
-        break;
-      case 50018:
-        _0x56c9b4 = {
+      case 47495:
+        _0x18b865 = {
           ready: true,
           webglError: null,
-          frameTimesMs: _0x4bd01c,
-          runFrames(_0x8594dd) {
-            let _0x78a7ca;
-            let _0xfda0b3;
-            let _$st159300 = 12888;
-            while (_$st159300 !== 3791) {
-              switch (_$st159300) {
-                case 36048:
-                  for (let _0x3c2ae2 = 0; _0x3c2ae2 < _0x8594dd; _0x3c2ae2++) {
-                    const _0xb70cf = performance.now();
-                    _0xd53071(1 / ((_$kdd936b[1] ^ 1865) + (_$kdd936b[1] & 1865) * 2 - 26639));
-                    _0x78a7ca.push(performance.now() - _0xb70cf);
+          frameTimesMs: _0x3b3274,
+          runFrames(_0x7d8937) {
+            let _0x904e1f;
+            let _0x9c7b45;
+            let _$stc50d82 = 3238;
+            while (_$stc50d82 !== 50601) {
+              switch (_$stc50d82) {
+                case 47514:
+                  _0x5e2ed7 = 0;
+                  _$stc50d82 ^= 6837;
+                  break;
+                case 41498:
+                  for (let _0x7533a7 = 0; _0x7533a7 < _0x7d8937; _0x7533a7++) {
+                    const _0x778d40 = performance.now();
+                    _0xee874a(1 / ((_0x8ed3d[0] | 9174) + (_0x8ed3d[0] & 9174) - 22447));
+                    _0x904e1f.push(performance.now() - _0x778d40);
                   }
-                  _$st159300 = 56954;
+                  _$stc50d82 ^= 62209;
                   break;
-                case 59324:
-                  _0xc3ff61 = 0;
-                  _$st159300 = 45276;
+                case 20763:
+                  _0x9c7b45 = _0x904e1f.reduce((_0x8e009d, _0x7686d6) => _0x8e009d + _0x7686d6, 0) / Math.max(1, _0x904e1f.length);
+                  _$stc50d82 ^= 26047;
                   break;
-                case 58396:
-                  _0xaebdfc = createInitialState(_$d41b084(666), (_$kdd936b[1] ^ 12821) + (_$kdd936b[1] & 12821) * 2 - 37055);
-                  _$st159300 = 59324;
+                case 41775:
+                  _0x754a7d = 0;
+                  _$stc50d82 ^= 6998;
                   break;
-                case 45276:
-                  _0x713ca5 = 0;
-                  _$st159300 = 14323;
+                case 3238:
+                  cancelAnimationFrame(_0x5f6db7);
+                  _$stc50d82 ^= 28386;
                   break;
-                case 56954:
-                  _0xfda0b3 = _0x78a7ca.reduce((_0xc7403f, _0x7d5231) => _0xc7403f + _0x7d5231, 0) / Math.max(1, _0x78a7ca.length);
-                  _$st159300 = 5988;
+                case 47225:
+                  _0xa54a10 = 0;
+                  _$stc50d82 ^= 55507;
                   break;
-                case 14323:
-                  _0x247c98 = 0;
-                  _$st159300 = 39207;
+                case 25942:
+                  _$stc50d82 ^= 56524;
                   break;
-                case 39207:
-                  _0x78a7ca = [];
-                  _$st159300 = 36048;
-                  break;
-                case 12888:
-                  cancelAnimationFrame(_0x6d6a9d);
-                  _$st159300 = 58396;
-                  break;
-                case 5988:
+                case 13476:
                   return {
-                    avgFrameMs: _0xfda0b3,
-                    score: _0xaebdfc.score,
-                    signature: _0xaebdfc.scoreSignature,
-                    token: _0xaebdfc.sessionToken
+                    avgFrameMs: _0x9c7b45,
+                    score: _0x8e2ac4.score,
+                    signature: _0x8e2ac4.scoreSignature,
+                    token: _0x8e2ac4.sessionToken
                   };
+                case 24746:
+                  _0x904e1f = [];
+                  _$stc50d82 ^= 49840;
+                  break;
+                case 25156:
+                  _0x8e2ac4 = _0x7f4c4f(_0xb27f33(666), (_0x8ed3d[1] ^ 6165) + (_0x8ed3d[1] & 6165) * 2 - 10761);
+                  _$stc50d82 ^= 56286;
+                  break;
               }
             }
           }
         };
-        _$st943778 = 43406;
+        _$st7187df ^= 57866;
         break;
-      case 12161:
-        _0xc3ff61 = 0;
-        _$st943778 = 17038;
+      case 3620:
+        _0x5f6db7 = requestAnimationFrame(_0x9ce755);
+        _$st7187df ^= 55772;
         break;
-      case 20414:
-        _0x907439.position.set((_$kdd936b[1] ^ 2180) + (_$kdd936b[1] & 2180) * 2 - 27008, (_$kdd936b[1] ^ 7469) + (_$kdd936b[1] & 7469) * 2 - 32293, (_$kdd936b[1] ^ 2229) + (_$kdd936b[1] & 2229) * 2 - 27055);
-        _$st943778 = 35117;
+      case 23437:
+        window.__ORBITAL_BENCH__ = _0x18b865;
+        _$st7187df ^= 21929;
         break;
-      case 64815:
-        _0x907439 = new DirectionalLight(9684477, 2.2);
-        _$st943778 = 20414;
+      case 39207:
+        _0x7ac1e3.position.set((_0x8ed3d[0] | 15191) + (_0x8ed3d[0] & 15191) - 28518, (_0x8ed3d[0] | 3776) + (_0x8ed3d[0] & 3776) - 17099, (_0x8ed3d[1] | 14929) * 2 - (_0x8ed3d[1] ^ 14929) - 20117);
+        _$st7187df ^= 5623;
         break;
-      case 52401:
-        _0x6d6a9d = 0;
-        _$st943778 = 50018;
+      case 41882:
+        _0xa54a10 = 0;
+        _$st7187df ^= 26679;
+        break;
+      case 51907:
+        window.addEventListener(_0xb27f33(657), () => {
+          let _$stb20ae7 = 43174;
+          while (_$stb20ae7 !== 40931) {
+            switch (_$stb20ae7) {
+              case 1369:
+                _$stb20ae7 ^= 39610;
+                break;
+              case 43174:
+                _0x754a7d = 0;
+                _$stb20ae7 ^= 6424;
+                break;
+              case 45502:
+                _0xa54a10 = 0;
+                _$stb20ae7 ^= 11869;
+                break;
+            }
+          }
+        });
+        _$st7187df ^= 28826;
+        break;
+      case 56694:
+        _0x45a4a4.background = new Color((_0x8ed3d[1] | 7783) * 2 - (_0x8ed3d[1] ^ 7783) + 316771);
+        _$st7187df ^= 53046;
+        break;
+      case 47705:
+        _0x5e2ed7 = 0;
+        _$st7187df ^= 9688;
+        break;
+      case 17819:
+        _0x45a4a4.add(_0xd880b3);
+        _$st7187df ^= 952;
+        break;
+      case 27086:
+        _0x754a7d = 0;
+        _$st7187df ^= 51796;
+        break;
+      case 58396:
+        _0x52b7cc = new WebGLRenderer({
+          antialias: true
+        });
+        _$st7187df ^= 928;
+        break;
+      case 12888:
+        _0x282a5e.lookAt(0, 0, -((_0x8ed3d[2] | 13838) * 2 - (_0x8ed3d[2] ^ 13838) - 16205));
+        _$st7187df ^= 54852;
+        break;
+      case 17955:
+        _0xb5400f = _0xfdb4cf(_0x8e2ac4.obstacles.length);
+        _$st7187df ^= 57843;
+        break;
+      case 40833:
+        _0x3b3274 = [];
+        _$st7187df ^= 1011;
+        break;
+      case 40050:
+        _0xa42645 = performance.now();
+        _$st7187df ^= 37235;
+        break;
+      case 5988:
+        _0xf093be = _0xb1828f();
+        _$st7187df ^= 6571;
+        break;
+      case 3329:
+        _0x5f6db7 = 0;
+        _$st7187df ^= 46214;
+        break;
+      case 4672:
+        _0x282a5e = new PerspectiveCamera((_0x8ed3d[1] | 15737) * 2 - (_0x8ed3d[1] ^ 15737) - 20868, window.innerWidth / window.innerHeight, 0.1, (_0x8ed3d[2] | 8795) + (_0x8ed3d[2] & 8795) - 10972);
+        _$st7187df ^= 7682;
+        break;
+      case 7570:
+        _$st7187df ^= 55121;
+        break;
+      case 37594:
+        _0xd682f = document.getElementById(_0xb27f33(658));
+        _$st7187df ^= 49887;
+        break;
+      case 56954:
+        _0x45a4a4.add(new AmbientLight((_0x8ed3d[4] ^ 2048261072) >>> 0, 0.9));
+        _$st7187df ^= 51486;
+        break;
+      case 42960:
+        _0x45a4a4.add(_0xb5400f.mesh);
+        _$st7187df ^= 52766;
+        break;
+      case 59324:
+        _0x52b7cc.setSize(window.innerWidth, window.innerHeight);
+        _$st7187df ^= 22368;
         break;
     }
   }
 }
-_0xc3657();
+_0xa0b0cb();

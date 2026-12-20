@@ -4,6 +4,7 @@ import path from "node:path";
 import { minimatch } from "minimatch";
 import type { Plugin, ResolvedConfig } from "vite";
 import {
+  mangleChunk,
   transformModule,
   type ExecutionPlan,
   type FileMetrics,
@@ -178,6 +179,20 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin[] {
       metrics.push(res.metrics);
       symbols.push(...res.symbol_map);
 
+      return {
+        code: res.code,
+        map: null,
+      };
+    },
+
+    renderChunk(code, chunk) {
+      if (!plan) return null;
+      // Only mangle game chunks, never vendor/three chunks
+      if (chunk.name.includes("vendor") || chunk.fileName.includes("vendor")) {
+        return null;
+      }
+      const res = mangleChunk(code, chunk.fileName, plan);
+      symbols.push(...res.symbol_map);
       return {
         code: res.code,
         map: null,

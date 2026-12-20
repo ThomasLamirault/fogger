@@ -3,7 +3,7 @@ export { VmUnsupportedError } from "./passes/vm-bytecode.js";
 
 import { parse } from "@babel/parser";
 import * as t from "@babel/types";
-import { generate } from "./babel-compat.js";
+import { generate, traverse } from "./babel-compat.js";
 import { analyzeDirectives } from "./directives.js";
 import { SeededPrng } from "./prng.js";
 import { runGlslProtectPass } from "./passes/glsl-protect.js";
@@ -165,4 +165,86 @@ export function transformModule(
     },
     warnings,
   };
+}
+
+export interface ChunkMangleResult {
+  code: string;
+  symbol_map: SymbolEntry[];
+}
+
+/**
+ * Post-bundle chunk-level top-level mangler: renames non-exported, non-imported
+ * top-level bindings (merged cross-module functions and runtime helper prefixes)
+ * into uniform seeded identifiers while preserving chunk imports/exports and 0% hot-path overhead.
+ */
+export function mangleChunk(
+  code: string,
+  chunkName: string,
+  plan: ExecutionPlan
+): ChunkMangleResult {
+  const ast = parse(code, { sourceType: "module" });
+  const prng = new SeededPrng(plan.build_seed, `chunk:${chunkName}`);
+  const exportedNames = new Set<string>();
+  const importedNames = new Set<string>();
+  const symbolMap: SymbolEntry[] = [];
+
+  traverse(ast, {
+    ImportSpecifier(path) {
+      importedNames.add(path.node.local.name);
+    },
+    ImportDefaultSpecifier(path) {
+      importedNames.add(path.node.local.name);
+    },
+    ImportNamespaceSpecifier(path) {
+      importedNames.add(path.node.local.name);
+    },
+    ExportNamedDeclaration(path) {
+      if (path.node.declaration) {
+        if (t.isFunctionDeclaration(path.node.declaration) && path.node.declaration.id) {
+          exportedNames.add(path.node.declaration.id.name);
+        } else if (t.isClassDeclaration(path.node.declaration) && path.node.declaration.id) {
+          exportedNames.add(path.node.declaration.id.name);
+        } else if (t.isVariableDeclaration(path.node.declaration)) {
+          for (const d of path.node.declaration.declarations) {
+            if (t.isIdentifier(d.id)) exportedNames.add(d.id.name);
+          }
+        }
+      }
+      for (const spec of path.node.specifiers) {
+        if (t.isExportSpecifier(spec)) {
+          exportedNames.add(spec.local.name);
+        }
+      }
+    },
+    ExportDefaultDeclaration(path) {
+      const decl = path.node.declaration;
+      if (t.isIdentifier(decl)) exportedNames.add(decl.name);
+      if ((t.isFunctionDeclaration(decl) || t.isClassDeclaration(decl)) && decl.id) {
+        exportedNames.add(decl.id.name);
+      }
+    },
+    Program: {
+      exit(path) {
+        const bindingNames = Object.keys(path.scope.bindings);
+        for (const name of bindingNames) {
+          if (exportedNames.has(name) || importedNames.has(name)) continue;
+          if (name.startsWith("_0x")) continue;
+          const binding = path.scope.bindings[name];
+          if (!binding) continue;
+          const newName = prng.ident("_0x");
+          path.scope.rename(name, newName);
+          symbolMap.push({
+            original: name,
+            obfuscated: newName,
+            file: chunkName,
+            kind: binding.kind === "hoisted" ? "function" : "identifier",
+            tier: "standard",
+          });
+        }
+      },
+    },
+  });
+
+  const output = generate(ast, { compact: true, comments: false }).code;
+  return { code: output, symbol_map: symbolMap };
 }

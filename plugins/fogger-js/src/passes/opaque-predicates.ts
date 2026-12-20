@@ -7,8 +7,11 @@ import type { SeededPrng } from "../prng.js";
 import type { Tier } from "../types.js";
 
 /**
- * Injects algebraic opaque predicates backed by a runtime seed value:
- *   ((v * (v + 1)) & 1) === 0  is ALWAYS true for every integer v.
+ * Injects polymorphic number-theoretic always-true opaque predicates backed by a runtime integer:
+ *   0: ((p * (p + 1)) & 1) === 0
+ *   1: ((p * (p + 1) * (p + 2)) % 6) === 0
+ *   2: ((7 * p * p - 1) % 7) !== 0
+ *   3: (((p | 1) & 1) === 1)
  */
 export function runOpaquePredicatesPass(
   ast: t.File,
@@ -23,17 +26,28 @@ export function runOpaquePredicatesPass(
   const visited = new WeakSet<t.Node>();
 
   const makeAlwaysTrueExpr = (): t.Expression => {
-    const v1 = t.identifier(seedVarIdent);
-    const v2 = t.identifier(seedVarIdent);
-    const prod = t.binaryExpression(
-      "*",
-      v1,
-      t.binaryExpression("+", v2, t.numericLiteral(1))
-    );
+    const variant = prng.int(0, 3);
+    const ref = () => t.identifier(seedVarIdent);
+
+    if (variant === 0) {
+      const prod = t.binaryExpression("*", ref(), t.binaryExpression("+", ref(), t.numericLiteral(1)));
+      return t.binaryExpression("===", t.binaryExpression("&", prod, t.numericLiteral(1)), t.numericLiteral(0));
+    }
+    if (variant === 1) {
+      const p1 = t.binaryExpression("+", ref(), t.numericLiteral(1));
+      const p2 = t.binaryExpression("+", ref(), t.numericLiteral(2));
+      const prod = t.binaryExpression("*", t.binaryExpression("*", ref(), p1), p2);
+      return t.binaryExpression("===", t.binaryExpression("%", prod, t.numericLiteral(6)), t.numericLiteral(0));
+    }
+    if (variant === 2) {
+      const sq = t.binaryExpression("*", t.numericLiteral(7), t.binaryExpression("*", ref(), ref()));
+      const minus = t.binaryExpression("-", sq, t.numericLiteral(1));
+      return t.binaryExpression("!==", t.binaryExpression("%", minus, t.numericLiteral(7)), t.numericLiteral(0));
+    }
     return t.binaryExpression(
       "===",
-      t.binaryExpression("&", prod, t.numericLiteral(1)),
-      t.numericLiteral(0)
+      t.binaryExpression("&", t.binaryExpression("|", ref(), t.numericLiteral(1)), t.numericLiteral(1)),
+      t.numericLiteral(1)
     );
   };
 
@@ -61,8 +75,9 @@ export function runOpaquePredicatesPass(
   if (injected > 0) {
     protectedIds.add(seedVarIdent);
     const base = prng.int(17, 997);
+    const argIdent = prng.ident("_0x");
     const initAst = parse(
-      `const ${seedVarIdent} = (function(n){ return (n | 0) + (typeof globalThis === "object" ? 2 : 4); })(${base});`,
+      `const ${seedVarIdent} = (function(${argIdent}){ return (${argIdent} | 0) + (typeof globalThis === "object" ? 2 : 4); })(${base});`,
       { sourceType: "module" }
     );
     insertRuntimeStatements(ast, initAst.program.body, tierMap);
