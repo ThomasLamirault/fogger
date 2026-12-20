@@ -1,18 +1,42 @@
-# Assisted Reverse-Engineering Report — `morluto/rea` / Clean-Room AI Evaluation
+# Assisted Reverse-Engineering Report — `morluto/rea` (`rea-agents@7.2.0`) & Clean-Room AI Evaluation
 
 - **Game**: `orbital-dodge`
 - **Profile**: `v1-default`
 - **Build Seed**: `4f626974616c446f64676532303236ff`
 - **Date**: 2026-12-20
-- **Methodology**:
-  1. `npx -y rea-agents@latest analyze-javascript-application` (`rea-agents@7.2.0`) hit its Node.js engine gate locally (`requires ^22.23.4 || ^24.22.1 || >=26.12.1`; local runtime is `Node v26.10.0`).
-  2. Executed **two independent clean-room blind static evaluations** (Round 1 before v2 hardening; Round 2 after v2 hardening). Each evaluator started with a fresh context window, given **only** `challenges.md`, `obfuscated/game.js`, and `deobfuscated/webcrack/game.js` (zero access to `examples/`, `plugins/`, `baseline/`, `.fogger/symbol-map.json`, or prior reports; pure static reasoning, no code execution).
+- **Runtime**: `Node v26.15.1`, `rea-agents@7.2.0` (`morluto/rea`)
 
 ---
 
-## Round 2 Results — After v2 Hardening (Current)
+## 1. Live `morluto/rea` Static Analysis (`analyze-javascript-application`)
 
-*(v2 hardening added: critical module-level constant inlining + keeping critical strings inside the VM constant pool, VM-virtualized GLSL shaders, packed 2-byte encrypted VM header keys + self-obfuscated VM interpreter with MBA/opaque predicates/XOR-charCode strings, and deterministic opt-in `mangle_properties` across modules.)*
+Executed live against both chunks (`baseline` vs `obfuscated` v2):
+
+```bash
+npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbital-dodge/v1-default/obfuscated --json
+npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbital-dodge/v1-default/baseline --json --no-retain
+```
+
+| `morluto/rea` Metric | Baseline (`5 742 B`) | Fogger v2 (`59 622 B`) | Multiplier / Effect |
+| :--- | ---: | ---: | :--- |
+| `visited_ast_nodes` | `1 693` | `9 874` | **5.83x** |
+| `semantic_unknowns` (total) | `999` | `4 199` | **4.20x** |
+| `call-flow` unknowns | `69` | `268` | **3.88x** |
+| `data-flow` unknowns | `770` | `2 896` | **3.76x** |
+| `object-flow` unknowns | `159` | `1 034` | **6.50x** |
+| `closure` retained relations | `84` | `702` | **8.36x** |
+| Complete Evidence JSON size | `2.77 MB` (`~922k` tokens) | `14.90 MB` (`~4.97M` tokens) | **5.39x** *(454x over REA's 32 KB agent budget)* |
+| Secret / symbol leaks in full 14.9 MB Evidence | — | **0** (`ORB_V1_SEAL`, alphabet, GLSL, symbol/property names) | Blocked |
+
+*(Evidence SHA-256: `obfuscated` = `f8b31d015cd672952166f902187b0d589bdd0faba50b9ec5c37333b0bc5a5255`, `baseline` = `971bd2b8b20676546785078a05c2b869ffa9cbd5647d639f3d584799e4692df9`.)*
+
+---
+
+## 2. Clean-Room Blind AI Evaluation (Challenges C1–C4)
+
+Executed **two independent clean-room blind static evaluations** (Round 1 before v2 hardening; Round 2 after v2 hardening). Each evaluator started with a fresh context window, given **only** `challenges.md`, `obfuscated/game.js`, and `deobfuscated/webcrack/game.js` (zero access to `examples/`, `plugins/`, `baseline/`, `.fogger/symbol-map.json`, or prior reports; pure static reasoning, no code execution).
+
+### Round 2 Results — After v2 Hardening (Current)
 
 | Challenge | Secret / Formula Recovery | Target Localized? | What Was Recovered Statically | What Held / Blocked |
 | :--- | :--- | :--- | :--- | :--- |
@@ -32,8 +56,7 @@
 
 ---
 
-## Remaining Limitations & Future v3 Hardening Ideas
+## 3. Remaining Limitations & Future v3 Hardening Ideas
 
 - **Target localization**: Even with internal `GameState` properties mangled (`scoreSignature`, `sessionToken`, `playerId`, `wave`, `shield`, `hits`, `ticks`, `hp`, `obstacles`, `speed`, `updateInstances`), the public HUD string, `window.__ORBITAL_BENCH__` test harness, and Three.js `uniforms` (`uTime`, `uDanger`) still let an analyst locate which `_0x...` function serves which role.
-- **Scripted / dynamic RE threat (`morluto/rea` + Node / DevTools)**: Pure static reading is now blocked across all 4 challenges, but a scripted offline dumper that parses or executes the self-obfuscated VM interpreter could still extract the decrypted constant pool. Future v3 hardening: **opaque/non-linear MBA on VM constants, split/multi-stage VM dispatchers, runtime environment-bound keys, and native WebAssembly (WASM) execution** for ultra-critical logic.
-- **Live `rea-agents` CLI run**: Re-run `npx -y rea-agents@latest analyze-javascript-application` once Node `>=26.12.1` or `24.22.1+` is available locally.
+- **Scripted / dynamic RE threat (`morluto/rea` + Node / DevTools)**: Pure static analysis (`rea-agents@7.2.0` + blind AI reading) is blocked across all 4 challenges, but a scripted offline dumper or live debugger hooking the VM interpreter could still extract decrypted constant pools. Future v3 hardening: **non-linear MBA on VM constants, split/multi-stage VM dispatchers, runtime environment-bound keys, and WebAssembly (WASM) execution** for ultra-critical logic.

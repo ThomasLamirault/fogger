@@ -120,7 +120,8 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 | Raw obfuscated chunk | — | `59 622 B` | **0 / 23** plaintext markers | Pass |
 | [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `62 401 B` | **0 / 23** plaintext markers | Blocked |
 | [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `69 911 B` | **0 / 23** plaintext markers (`shifted = 0 arrays = 0`) | Blocked |
-| [`morluto/rea`](https://github.com/morluto/rea) / Clean-Room AI (Round 2) | Assisted Reverse-Engineering (static) | — | **0 secrets / 0 formulas / 0 GLSL lines recovered** across C1–C4 | Secrets Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
+| [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | Assisted Reverse-Engineering (static CLI) | `14.90 MB` evidence (`~4.97M` tokens) | **`4 199` semantic unknowns** (`4.2x` vs baseline `999`), **0** secret leaks | Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
+| Clean-Room AI Evaluator (Round 2) | Assisted Reverse-Engineering (blind static) | — | **0 secrets / 0 formulas / 0 GLSL lines recovered** across C1–C4 | Secrets Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
 
 > **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).
 
