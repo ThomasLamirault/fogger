@@ -1,0 +1,30 @@
+{
+  "game": "orbital-dodge",
+  "profile": "v1-default",
+  "build_seed": "4f626974616c446f64676532303236ff",
+  "baseline_game_bytes": 5667,
+  "obfuscated_game_bytes": 32507,
+  "size_ratio": 5.74,
+  "baseline_build_ms": 424,
+  "obfuscated_build_ms": 468,
+  "virtualized_functions": 3,
+  "encrypted_strings": 19,
+  "encrypted_shaders": 2,
+  "deobfuscation_checks": [
+    {
+      "tool": "obfuscated",
+      "leaked_markers": [],
+      "output_bytes": 32507
+    },
+    {
+      "tool": "webcrack",
+      "leaked_markers": [],
+      "output_bytes": 34464
+    },
+    {
+      "tool": "synchrony",
+      "leaked_markers": [],
+      "output_bytes": 39510
+    }
+  ]
+}

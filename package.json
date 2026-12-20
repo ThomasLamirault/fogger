@@ -1,0 +1,15 @@
+{
+  "name": "fogger-monorepo",
+  "private": true,
+  "workspaces": [
+    "plugins/fogger-js",
+    "plugins/vite-plugin-fogger",
+    "examples/games/threejs/orbital-dodge",
+    "benchmarks"
+  ],
+  "scripts": {
+    "build:js": "npm run build --workspace=plugins/fogger-js && npm run build --workspace=plugins/vite-plugin-fogger",
+    "typecheck:js": "npm run typecheck --workspace=plugins/fogger-js && npm run typecheck --workspace=plugins/vite-plugin-fogger && npm run typecheck --workspace=examples/games/threejs/orbital-dodge && npm run typecheck --workspace=benchmarks",
+    "test:js": "npm test --workspace=plugins/fogger-js && npm test --workspace=plugins/vite-plugin-fogger && npm test --workspace=examples/games/threejs/orbital-dodge && npm test --workspace=benchmarks"
+  }
+}

@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import { transformModule, type ExecutionPlan } from "../src/index.js";
+
+function makePlan(overrides: Partial<ExecutionPlan> = {}): ExecutionPlan {
+  return {
+    version: 1,
+    language: "js",
+    build_seed: "0123456789abcdef0123456789abcdef",
+    default_tier: "standard",
+    tier_rules: [],
+    exclude: ["node_modules/**"],
+    vm_fallback: "error",
+    passes_by_tier: {
+      skip: [],
+      hot: ["mangle"],
+      standard: [
+        "string-encrypt",
+        "glsl-protect",
+        "mba-constants",
+        "opaque-predicates",
+        "cff-light",
+        "mangle",
+      ],
+      critical: [
+        "string-encrypt",
+        "glsl-protect",
+        "mba-constants",
+        "vm-bytecode",
+        "mangle",
+      ],
+    },
+    symbol_map_path: ".fogger/symbol-map.json",
+    ...overrides,
+  };
+}
+
+async function evalExports<T extends Record<string, unknown>>(esmCode: string): Promise<T> {
+  const b64 = Buffer.from(esmCode, "utf8").toString("base64");
+  return (await import(`data:text/javascript;base64,${b64}`)) as T;
+}
+
+describe("fogger-js transformModule seam", () => {
+  it("preserves exact behavior across skip, hot, and standard tiers while obfuscating strings and identifiers", async () => {
+    const source = `
+      /* @fogger:hot */
+      export function updatePosition(pos, vel, dt) {
+        const nextX = pos.x + vel.x * dt;
+        const nextY = pos.y + vel.y * dt;
+        return { x: nextX, y: nextY };
+      }
+
+      /* @fogger:standard */
+      export function formatStatus(score) {
+        const prefix = "ORBITAL_SECRET_TAG";
+        let bonus = 0;
+        if (score > 100) {
+          bonus = (score ^ 37) + 12;
+        } else {
+          bonus = score + 5;
+        }
+        return prefix + ":" + bonus;
+      }
+    `;
+
+    const plan = makePlan();
+    const res1 = transformModule(source, "src/game.js", plan, "standard");
+    const res2 = transformModule(source, "src/game.js", plan, "standard");
+
+    // Reproducibility for identical Build Seed
+    expect(res1.code).toBe(res2.code);
+    // Secret string must not appear in plaintext
+    expect(res1.code).not.toContain("ORBITAL_SECRET_TAG");
+    // Symbol Map records renamed local identifiers
+    expect(res1.symbol_map.length).toBeGreaterThan(0);
+    expect(res1.metrics.encrypted_strings).toBeGreaterThan(0);
+
+    // Runtime semantic equivalence
+    const mod = await evalExports<{
+      updatePosition: (p: { x: number; y: number }, v: { x: number; y: number }, dt: number) => { x: number; y: number };
+      formatStatus: (score: number) => string;
+    }>(res1.code);
+
+    expect(mod.updatePosition({ x: 1, y: 2 }, { x: 10, y: -4 }, 0.5)).toEqual({
+      x: 6,
+      y: 0,
+    });
+    expect(mod.formatStatus(150)).toBe(`ORBITAL_SECRET_TAG:${(150 ^ 37) + 12}`);
+    expect(mod.formatStatus(40)).toBe("ORBITAL_SECRET_TAG:45");
+  });
+
+  it("protects GLSL shaders by stripping comments and encrypting text while preserving #include and uniforms", async () => {
+    const source = `
+      export const materialConfig = {
+        vertexShader: /* glsl */ \`
+          // Secret orbital vertex shader comment
+          #include <common>
+          uniform float uTime;
+          attribute vec3 aOffset;
+          void main() {
+            /* block comment */
+            gl_Position = vec4(position + aOffset * sin(uTime), 1.0);
+          }
+        \`,
+      };
+    `;
+
+    const res = transformModule(source, "src/shaders.js", makePlan(), "standard");
+    expect(res.metrics.encrypted_shaders).toBe(1);
+    expect(res.code).not.toContain("Secret orbital");
+    expect(res.code).not.toContain("gl_Position");
+
+    const mod = await evalExports<{ materialConfig: { vertexShader: string } }>(res.code);
+    const glsl = mod.materialConfig.vertexShader;
+    expect(glsl).not.toContain("Secret orbital");
+    expect(glsl).not.toContain("block comment");
+    expect(glsl).toContain("#include <common>\n");
+    expect(glsl).toContain("uniform float uTime;");
+    expect(glsl).toContain("attribute vec3 aOffset;");
+  });
+
+  it("compiles critical functions into Seed-permuted encrypted VM bytecode with integrity anti-tamper", async () => {
+    const source = `
+      const SALT_TABLE = [13, 31, 57, 91];
+
+      /* @fogger:critical */
+      export function computeScoreSignature(score, ticks, hits) {
+        let acc = (score * 7 + ticks * 3) ^ 0x5a3c;
+        for (let i = 0; i < SALT_TABLE.length; i++) {
+          const factor = SALT_TABLE[i];
+          if ((hits & 1) === 0) {
+            acc = ((acc + factor * (i + 1)) ^ (hits * 19)) | 0;
+          } else {
+            acc = ((acc - factor) ^ (ticks + i)) | 0;
+          }
+        }
+        const tag = acc < 0 ? "NEG" : "POS";
+        return tag + ":" + Math.abs(acc).toString(16);
+      }
+    `;
+
+    const planA = makePlan({ build_seed: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+    const planB = makePlan({ build_seed: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" });
+    const resA = transformModule(source, "src/anticheat.js", planA, "standard");
+    const resB = transformModule(source, "src/anticheat.js", planB, "standard");
+
+    expect(resA.metrics.virtualized_functions).toBe(1);
+    expect(resA.symbol_map.some((s) => s.kind === "vm_function" && s.original === "computeScoreSignature")).toBe(true);
+    expect(resA.code).not.toBe(resB.code);
+    expect(resA.code).not.toContain("NEG");
+    expect(resA.code).not.toContain("POS");
+
+    // Independent oracle computed directly from original source
+    const origMod = await evalExports<{
+      computeScoreSignature: (s: number, t: number, h: number) => string;
+    }>(source);
+    const obfMod = await evalExports<{
+      computeScoreSignature: (s: number, t: number, h: number) => string;
+    }>(resA.code);
+
+    for (const [s, t, h] of [
+      [1250, 480, 2],
+      [9999, 1200, 3],
+      [0, 1, 0],
+      [4242, 777, 11],
+    ]) {
+      expect(obfMod.computeScoreSignature(s, t, h)).toBe(origMod.computeScoreSignature(s, t, h));
+    }
+
+    // Anti-tamper checksum check: mutating the embedded bytecode payload must fail at runtime
+    const b64Matches = [...resA.code.matchAll(/"([A-Za-z0-9+/]{24,}={0,2})"/g)];
+    expect(b64Matches.length).toBeGreaterThan(0);
+    // Pick the longest base64 literal (the VM bytecode payload)
+    const longest = b64Matches.sort((a, b) => b[1].length - a[1].length)[0][1];
+    const buf = Buffer.from(longest, "base64");
+    buf[Math.floor(buf.length / 2)] ^= 0xff;
+    const tampered = resA.code.replace(longest, buf.toString("base64"));
+
+    const tamperedMod = await evalExports<{
+      computeScoreSignature: (s: number, t: number, h: number) => string;
+    }>(tampered);
+    expect(() => tamperedMod.computeScoreSignature(1250, 480, 2)).toThrow();
+  });
+
+  it("fails strictly on unsupported critical async functions by default and falls back to AST when opted in", async () => {
+    const source = `
+      /* @fogger:critical */
+      export async function fetchSecret(x) {
+        return await Promise.resolve(x * 3 + 7);
+      }
+    `;
+
+    expect(() =>
+      transformModule(source, "src/async.js", makePlan({ vm_fallback: "error" }), "standard")
+    ).toThrow(/VM/i);
+
+    const fallbackRes = transformModule(
+      source,
+      "src/async.js",
+      makePlan({ vm_fallback: "ast" }),
+      "standard"
+    );
+    expect(fallbackRes.metrics.virtualized_functions).toBe(0);
+    expect(fallbackRes.warnings.length).toBeGreaterThan(0);
+
+    const mod = await evalExports<{ fetchSecret: (x: number) => Promise<number> }>(
+      fallbackRes.code
+    );
+    await expect(mod.fetchSecret(10)).resolves.toBe(37);
+  });
+});

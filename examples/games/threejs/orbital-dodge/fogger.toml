@@ -1,0 +1,23 @@
+language = "js"
+default_tier = "standard"
+seed = "4f626974616c446f64676532303236ff"
+exclude = ["node_modules/**", "dist/**", "tests/**"]
+
+[js]
+vm_fallback = "error"
+
+[[tiers]]
+pattern = "src/render/**"
+tier = "hot"
+
+[[tiers]]
+pattern = "src/gameplay/**"
+tier = "standard"
+
+[[tiers]]
+pattern = "src/shaders/**"
+tier = "standard"
+
+[[tiers]]
+pattern = "src/anticheat/**"
+tier = "critical"

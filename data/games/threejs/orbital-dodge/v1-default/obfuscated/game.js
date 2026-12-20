@@ -1,0 +1,866 @@
+import { I as IcosahedronGeometry, M as MeshStandardMaterial, a as InstancedMesh, O as Object3D, S as ShaderMaterial, D as DirectionalLight, P as PerspectiveCamera, b as Scene, A as AmbientLight, C as Color, W as WebGLRenderer, c as Mesh, d as OctahedronGeometry } from "./vendor-three-DTZlMMd4.js";
+(function polyfill() {
+  const relList = document.createElement("link").relList;
+  if (relList && relList.supports && relList.supports("modulepreload")) {
+    return;
+  }
+  for (const link of document.querySelectorAll('link[rel="modulepreload"]')) {
+    processPreload(link);
+  }
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.type !== "childList") {
+        continue;
+      }
+      for (const node of mutation.addedNodes) {
+        if (node.tagName === "LINK" && node.rel === "modulepreload")
+          processPreload(node);
+      }
+    }
+  }).observe(document, { childList: true, subtree: true });
+  function getFetchOpts(link) {
+    const fetchOpts = {};
+    if (link.integrity) fetchOpts.integrity = link.integrity;
+    if (link.referrerPolicy) fetchOpts.referrerPolicy = link.referrerPolicy;
+    if (link.crossOrigin === "use-credentials")
+      fetchOpts.credentials = "include";
+    else if (link.crossOrigin === "anonymous") fetchOpts.credentials = "omit";
+    else fetchOpts.credentials = "same-origin";
+    return fetchOpts;
+  }
+  function processPreload(link) {
+    if (link.ep)
+      return;
+    link.ep = true;
+    const fetchOpts = getFetchOpts(link);
+    fetch(link.href, fetchOpts);
+  }
+})();
+function _$vmd33e48(payload, seedKey, stride, env, args) {
+  let raw;
+  if (typeof Buffer !== "undefined") {
+    raw = Buffer.from(payload, "base64");
+  } else {
+    const bin = atob(payload);
+    raw = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+  }
+  const buf = new Uint8Array(raw.length);
+  let ks = seedKey & 255;
+  for (let i = 0; i < raw.length; i++) {
+    buf[i] = raw[i] ^ ks;
+    ks = ks + stride + (i & 31) & 255;
+  }
+  const expected = (buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3]) >>> 0;
+  let h = 2166136261;
+  for (let i = 4; i < buf.length; i++) {
+    h ^= buf[i];
+    h = Math.imul(h, 16777619);
+  }
+  if (h >>> 0 !== expected) {
+    throw new Error("Fogger VM integrity check failed");
+  }
+  let p = 4;
+  const u16 = () => {
+    const v = buf[p] << 8 | buf[p + 1];
+    p += 2;
+    return v;
+  };
+  const numLocals = u16();
+  const constCount = u16();
+  const cs = new Array(constCount);
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+  for (let i = 0; i < constCount; i++) {
+    const tag = buf[p++];
+    if (tag === 0) cs[i] = void 0;
+    else if (tag === 1) cs[i] = null;
+    else if (tag === 2) cs[i] = false;
+    else if (tag === 3) cs[i] = true;
+    else if (tag === 4) {
+      cs[i] = dv.getFloat64(p, false);
+      p += 8;
+    } else if (tag === 5) {
+      const len = u16();
+      const slice = buf.subarray(p, p + len);
+      p += len;
+      cs[i] = td ? td.decode(slice) : Buffer.from(slice).toString("utf8");
+    }
+  }
+  const codeLen = u16();
+  const bc = buf.subarray(p, p + codeLen);
+  const loc = new Array(numLocals);
+  for (let i = 0; i < args.length && i < numLocals; i++) loc[i] = args[i];
+  const st = [];
+  const ts = [];
+  let pc = 0;
+  const r16 = () => {
+    const v = bc[pc] << 8 | bc[pc + 1];
+    pc += 2;
+    return v;
+  };
+  while (pc < bc.length) {
+    try {
+      const op = bc[pc++];
+      switch (op) {
+        case 20: {
+          loc[r16()] = st[st.length - 1];
+          break;
+        }
+        case 3: {
+          const n = r16();
+          const ag = new Array(n);
+          for (let i = n - 1; i >= 0; i--) ag[i] = st.pop();
+          const C = st.pop();
+          st.push(new C(...ag));
+          break;
+        }
+        case 21: {
+          ts.push([r16(), st.length]);
+          break;
+        }
+        case 2: {
+          const v = st.pop();
+          const k = st.pop();
+          const o = st.pop();
+          o[k] = v;
+          st.push(v);
+          break;
+        }
+        case 11: {
+          env[r16()][1](st[st.length - 1]);
+          break;
+        }
+        case 23: {
+          st.push(void 0);
+          break;
+        }
+        case 14: {
+          const n = r16();
+          const ag = new Array(n);
+          for (let i = n - 1; i >= 0; i--) ag[i] = st.pop();
+          const k = st.pop();
+          const o = st.pop();
+          st.push(o[k].apply(o, ag));
+          break;
+        }
+        case 27: {
+          st.push(st[st.length - 1]);
+          break;
+        }
+        case 26: {
+          st.push(loc[r16()]);
+          break;
+        }
+        case 10: {
+          ts.pop();
+          break;
+        }
+        case 8: {
+          st.push(env[r16()][0]());
+          break;
+        }
+        case 5: {
+          st.push(cs[r16()]);
+          break;
+        }
+        case 6: {
+          throw st.pop();
+        }
+        case 12: {
+          return st.pop();
+        }
+        case 24: {
+          const t = r16();
+          if (st.pop()) pc = t;
+          break;
+        }
+        case 17: {
+          const op2 = bc[pc++];
+          const a = st.pop();
+          let r;
+          switch (op2) {
+            case 0:
+              r = !a;
+              break;
+            case 1:
+              r = -a;
+              break;
+            case 2:
+              r = +a;
+              break;
+            case 3:
+              r = ~a;
+              break;
+            case 4:
+              r = typeof a;
+              break;
+            case 5:
+              r = void a;
+              break;
+          }
+          st.push(r);
+          break;
+        }
+        case 4: {
+          const t = r16();
+          const v = st.pop();
+          if (v !== null && v !== void 0) pc = t;
+          break;
+        }
+        case 18: {
+          const n = r16();
+          const ag = new Array(n);
+          for (let i = n - 1; i >= 0; i--) ag[i] = st.pop();
+          const fn = st.pop();
+          st.push(fn.apply(void 0, ag));
+          break;
+        }
+        case 1: {
+          const t = r16();
+          if (!st.pop()) pc = t;
+          break;
+        }
+        case 19: {
+          pc = r16();
+          break;
+        }
+        case 9: {
+          st.push(true);
+          break;
+        }
+        case 25: {
+          st.push(null);
+          break;
+        }
+        case 16: {
+          const k = st.pop();
+          const o = st.pop();
+          st.push(o[k]);
+          break;
+        }
+        case 7: {
+          const n = r16();
+          const o = {};
+          const pairs = new Array(n);
+          for (let i = n - 1; i >= 0; i--) {
+            const v = st.pop();
+            const k = st.pop();
+            pairs[i] = [k, v];
+          }
+          for (let i = 0; i < n; i++) o[pairs[i][0]] = pairs[i][1];
+          st.push(o);
+          break;
+        }
+        case 28: {
+          st.pop();
+          break;
+        }
+        case 13: {
+          const n = r16();
+          const a = new Array(n);
+          for (let i = n - 1; i >= 0; i--) a[i] = st.pop();
+          st.push(a);
+          break;
+        }
+        case 22: {
+          const op2 = bc[pc++];
+          const b = st.pop();
+          const a = st.pop();
+          let r;
+          switch (op2) {
+            case 0:
+              r = a + b;
+              break;
+            case 1:
+              r = a - b;
+              break;
+            case 2:
+              r = a * b;
+              break;
+            case 3:
+              r = a / b;
+              break;
+            case 4:
+              r = a % b;
+              break;
+            case 5:
+              r = a ** b;
+              break;
+            case 6:
+              r = a | b;
+              break;
+            case 7:
+              r = a & b;
+              break;
+            case 8:
+              r = a ^ b;
+              break;
+            case 9:
+              r = a << b;
+              break;
+            case 10:
+              r = a >> b;
+              break;
+            case 11:
+              r = a >>> b;
+              break;
+            case 12:
+              r = a == b;
+              break;
+            case 13:
+              r = a != b;
+              break;
+            case 14:
+              r = a === b;
+              break;
+            case 15:
+              r = a !== b;
+              break;
+            case 16:
+              r = a < b;
+              break;
+            case 17:
+              r = a <= b;
+              break;
+            case 18:
+              r = a > b;
+              break;
+            case 19:
+              r = a >= b;
+              break;
+            case 20:
+              r = a in b;
+              break;
+            case 21:
+              r = a instanceof b;
+              break;
+          }
+          st.push(r);
+          break;
+        }
+        case 15: {
+          st.push(false);
+          break;
+        }
+        default:
+          throw new Error("Fogger VM invalid opcode");
+      }
+    } catch (err) {
+      if (ts.length > 0) {
+        const hnd = ts.pop();
+        st.length = hnd[1];
+        st.push(err);
+        pc = hnd[0];
+      } else {
+        throw err;
+      }
+    }
+  }
+  return void 0;
+}
+const _$k6d1bbc = (function(a, m) {
+  const r = [];
+  for (let i = 0; i < a.length; i++) r.push(a[i] ^ m);
+  return r;
+})([25060, 31087, 20654], 2336);
+const _$s1b3caf = ["Pg==", "JA==", "QjQRE++j0KuQj3c=", "Ry8bA/ffw7uUjnxSRCENGeXJ3aG1kW15PEZUeoyWtMI=", "MFAM"];
+const _$c7effba = /* @__PURE__ */ Object.create(null);
+function _$d3a2163(i) {
+  const idx = i - 543;
+  if (_$c7effba[idx] !== void 0) return _$c7effba[idx];
+  const b64 = _$s1b3caf[idx];
+  let bytes;
+  if (typeof Buffer !== "undefined") {
+    bytes = Buffer.from(b64, "base64");
+  } else {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+  }
+  const key = 40 + idx * 7 & 255;
+  const out = new Uint8Array(bytes.length);
+  for (let j = 0; j < bytes.length; j++) {
+    out[j] = bytes[j] ^ (key ^ j * 21 + 59 & 255) & 255;
+  }
+  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
+  _$c7effba[idx] = str;
+  return str;
+}
+const _0xc070f9 = [(_$k6d1bbc[0] ^ 8644) + 2 * (_$k6d1bbc[0] & 8644) - 35445, (_$k6d1bbc[0] ^ 11939) + 2 * (_$k6d1bbc[0] & 11939) - 38716, (_$k6d1bbc[0] ^ 1416) + 2 * (_$k6d1bbc[0] & 1416) - 28165, (_$k6d1bbc[1] ^ 7249) + 2 * (_$k6d1bbc[1] & 7249) - 35893];
+const _0xba1010 = _$d3a2163(545);
+const _0xd0ba29 = _$d3a2163(546);
+function computeScoreSignature(_0xcb5861, _0x977700, _0x3d5507) {
+  return _$vmd33e48("S2/H0X2r3Bc7cqbbEUiAufMqKmIOpGSl5ypq8/lAiNEbRnKbjR6inY/C9itlpyAJQ3669zVw9DWh+r4DSZDcYYm7Iu8dTHypn61Ae7HoIFmXjszNBcQERYfPDlX1hUYWz44Wf6sOzP0vYpbPQdrMCeMeWpfRVNf91xpeo+k0OBf3NmKPvewYDcKI5htRiMD9c48aZyVkpOUjKhVZOYDIEVuC8j+HHGydzwIza6msfxr3zJNZErC0+YQ6/kOJ0BwhSbqiL12MvOgfWvbalXsU+KF6Tsd7+0SFxwpOl5nBgHH7JlJ/qZyNPW+i1gtBfPBp216a1xVUls8NWp7rKXC9AUtmp8/8OlSIv/AuW5HNADljq+omc6PyJ3Gq6zN61glHmdzyHkV8rNgPRmau4R1Ggcb+OH+19DF1s+o7g8wGX7fpAEJqncrqLEmQ0PM5aKDcE0yawgVDks0CSozbGWCt8Tl2l7/qCktrrfQWToGw5ih1lt8XVYLSAVeZwiZpsOxBj6r4DzlknMz6Mm+LxxhBeCjmKma/5CB1s+orb6MATJTbAiRYiLzsC0GDt8g7WJPTAztgt/c8dLXyOn7TDFCS9yNTgq3VDDxon9IWPnGi9h5FjNwHQITPE0aczgVbtugre6bI/ylKjLXvIlOLw+g1aa/IElKV1hxVl98eYbn1OI3d8TRNa6zZDTJkp80TXoi88y58ofEkZ7n0K+Sp+UOS0R5Ocp/I/ChNisL4PWmd0AtLfrryNXCk8Dd0qARfks4hbpbN+RxafrveCEZ6q+giT5PGCkeAxARVgsoeRZHlKHOz5hI6bZzc+C9ygMwXOmap5h5LgdQCVoPfH16j/zZswQgqeI+59xlNe6TmD1GM3OUgbiD9JWeh5Sd8pfY5ksARW4Oy3R05bI7ZCjNro9AQSYa++CdwtOcjcKz8VYnVGHW91wwvXIm8+BdShr7xLHCc0xhcj8AERo3HCkuT3TBtse0wVWmvygw4b7XACkl4suwjRojXFFqU1wNamP8hcLsJS3Snz+Q+XIyp8jxbl94ANWSi", 203, 43, [[() => _$k6d1bbc], [() => _0xc070f9], [() => _$d3a2163], [() => _0xba1010]], [_0xcb5861, _0x977700, _0x3d5507]);
+}
+function calculateDamage(_0xa6a526, _0x8cfa6d, _0xc823e3) {
+  return _$vmd33e48("SRfSX2iRy+42WGeyaiMZ3JA3cbDwMXO2+j+AzBE7y51RGZ2I+ClbjsL3LWDcFhDKhsMBQISB3KhKzxVcpOkIcs77KViIue9e/4G99Cxln95WjD9QEFGT1h5gfw1z09Nov4/5IIVJe67iF0nEX8tvaqbjIWTgcj9mqu81fMBNgDKuG0l4qN1Lj9On3RRMhbu61khR8DBxs/d9esUMQJ3kLmSr2RI4ao3dAzd7odwUQ5DGAFuAwBdCnMoMQ5/wLXPeBjtpncj7MV6W3f01ZKXeH1aQwRVQlcUeX5/mJHS8AlKd2/woXJ+8+CBBjcH8MHmr8CFpoOEkY6D6KnW7EkWS4i1TibntGU1ut+caQovT/Sx2tvE4ZrDlNmy9C0yVySd3ouMZSH2p2RRCdajkFUONxAZClcAGXZnGD1WV2jJsowJJZ7PYCTFrn9cHPGSp5RVMntYRU5jRElOa3jVptPdRlcgJL2idyfA4Y4HfHz10r/Y8Y6PoIGCm5il/sPxIm98nbpjB+Clci73iIl2Y2gIpeKDzNHC95zJgqv5EvM4dYLr+KlyIvvkeToyh5SFclscKR4bBBlCEwwhciMMecq3yQoGt6A5IbavZDl19s+klXozEElDRyhFUhdtbYKzyMZDe", 174, 45, [[() => Math], [() => _$k6d1bbc]], [_0xa6a526, _0x8cfa6d, _0xc823e3]);
+}
+function deriveSessionToken(_0xafa1ea, _0xcd1b72) {
+  return _$vmd33e48("J0fNO1aNtfscdI+06iFZkswDA0YKfT1+wANDzNIZYar0H0t85orFNmibzwQ+MRVlHFeT0A5JzS9q85fcImm1+kRvm8j2JVWDuO1zMeSmjVppp+lDNvyvXQ/Hgm0GvUGA0j/rGEZ1oZbrnW+k2hFJhvw9hPCu7S1utLPUuUIJUZrkC3uvMkX1JliLu7TJYZnSDEeDxL68Zb4AQ4fMFhloVbRfi7jmEQWVL7sPRHqx7WKfjdMQTo3NChBMOFxiqfE6gO8TDjZllcb4Lx915WE5cqznJmCYvnU/0qJTaPJBOorU/ytYgvUEDqh7r+QaVclVZDdzsO4tae4rmje8AkmR3mT6RKjWBTVmnItwJGqh2RJMhbcIPn24/kCTwgxTj+kvdJ3D+CZQhbb4Hk+FrPY/YIrXFlCN2w1UkNIfXKLsMXrU6htMYK3QBjpjn9QPQXmi6SdnttkLX4jgJmep5DiXyAI3bpjA4yNCiLnzIVqX3QI/a6nwLXet7jVzsOxUmdAbeJW76BNFfbzYCDF0q/UZVpDdA0J2vf07gMUXSZLQN2Kx3wkwZpXA9i5LisTzJ2603gFTlc4HW4/GEU2c5jNxuwwvW4224wVDeKDJHE+Bu/osZ6bgGE2Y3it1oPowb8EPVHO92RA3c5bS+yxsmtEMQnqn9jBju+UrcLH/PILMEVy0yvslQIKj5A5LerTkN1iEzhFDlrb4PXjWBVOM0AV7qvcETnimwwUiaJjTGClx9uocVpbQAV+NzwRTksA4abP/RGmNw+IlU5q96xlAisLlKGyk6yBemN0YcKbnPGSxBEqWt+sYQ3Wjxg07f7LdB0uUvPIzYbjsO36x8Vlmwg9LmucHO2iTxfc2XYut4iJkmdAER4PF/j9tuwBRkcsEW7fqMV+YrucDR2yo2hlEbLnhIlyS0xJeiM0aRpvSHGCh8TqBr9kYM2WB0P89XYLKBDlnuuY1Z4rdGkK64yJksvtEisLlK1+IteQASG+v4QZLicT0N3O17i19q/AkYbQHSZPSJE9+qNYVMGaP3fgiaLfZF0yf1QEodqf+RovHDFeZ5zpxn9LuLlCFtOAbT4G69zlnnM4FV5jPG06V0w1Ko/84bMznG0hzpdMWPWuEwgJEebDkJ2Ol3htNm+A4cavkO5fKET93jsfjLVOIvfkvTpHPHiZ3sOsrba34MGe3/16VwhtYlbvtGlJ5", 164, 43, [[() => _$k6d1bbc], [() => _$d3a2163], [() => _0xd0ba29]], [_0xafa1ea, _0xcd1b72]);
+}
+const _$p62f401 = (function(n) {
+  return (n | 0) + (typeof globalThis === "object" ? 2 : 4);
+})(470);
+const _$k6af9a9 = (function(a, m) {
+  const r = [];
+  for (let i = 0; i < a.length; i++) r.push(a[i] ^ m);
+  return r;
+})([18004, 28142, 798], 1873);
+function createInitialState(_0x245dda, _0x6dfad = (_$k6af9a9[1] ^ 13352) + 2 * (_$k6af9a9[1] & 13352) - 40615) {
+  let _0x175e6e;
+  let _0xbb512;
+  let _$std90b86 = 49423;
+  while (_$std90b86 !== 39708) {
+    switch (_$std90b86) {
+      case 50906:
+        _0xbb512 = 324508639;
+        _$std90b86 = 65416;
+        break;
+      case 49423:
+        _0x175e6e = [];
+        _$std90b86 = 50906;
+        break;
+      case 65416:
+        for (let i = 0; i < _0x6dfad; i++) {
+          _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
+          const x = (_0xbb512 % ((_$k6af9a9[0] ^ 9863) + 2 * (_$k6af9a9[0] & 9863) - 24508) / ((_$k6af9a9[1] ^ 7038) + 2 * (_$k6af9a9[1] & 7038) - 33365) - 1) * ((_$k6af9a9[0] ^ 5281) + 2 * (_$k6af9a9[0] & 5281) - 21912);
+          _0xbb512 = Math.imul(_0xbb512, 1664525) + 1013904223 >>> 0;
+          const y = (_0xbb512 % ((_$k6af9a9[2] ^ 15855) + 2 * (_$k6af9a9[2] & 15855) - 14958) / ((_$k6af9a9[1] ^ 3594) + 2 * (_$k6af9a9[1] & 3594) - 29921) - 1) * ((_$k6af9a9[0] ^ 8077) + 2 * (_$k6af9a9[0] & 8077) - 24714);
+          const z = -((_$k6af9a9[0] ^ 15216) + 2 * (_$k6af9a9[0] & 15216) - 31851) - i % ((_$k6af9a9[1] ^ 3990) + 2 * (_$k6af9a9[1] & 3990) - 31277) * 1.8;
+          const speed = (_$k6af9a9[0] ^ 14825) + 2 * (_$k6af9a9[0] & 14825) - 31463 + i % ((_$k6af9a9[2] ^ 5972) + 2 * (_$k6af9a9[2] & 5972) - 7066);
+          _0x175e6e.push({ x, y, z, speed });
+        }
+        _$std90b86 = 6123;
+        break;
+      case 6123:
+        return { playerId: _0x245dda, playerX: 0, playerY: 0, hp: (_$k6af9a9[0] ^ 5759) + 2 * (_$k6af9a9[0] & 5759) - 22304, shield: (_$k6af9a9[1] ^ 8076) + 2 * (_$k6af9a9[1] & 8076) - 35363, score: 0, wave: 1, ticks: 0, hits: 0, obstacles: _0x175e6e, sessionToken: deriveSessionToken(_0x245dda, 1), scoreSignature: computeScoreSignature(0, 0, 0) };
+    }
+  }
+}
+function stepSimulation(_0x1a724a, _0x4deae2, _0x1df720, _0x91e3b) {
+  let _0xce4c98;
+  let _$st98e620 = 46061;
+  while (_$st98e620 !== 42873) {
+    switch (_$st98e620) {
+      case 46061:
+        _0x1a724a.ticks += 1;
+        _$st98e620 = 41977;
+        break;
+      case 1753:
+        _0x1a724a.scoreSignature = computeScoreSignature(_0x1a724a.score, _0x1a724a.ticks, _0x1a724a.hits);
+        _$st98e620 = 42873;
+        break;
+      case 29695:
+        _0xce4c98 = 1 + Math.floor(_0x1a724a.score / ((_$k6af9a9[0] ^ 14281) + 2 * (_$k6af9a9[0] & 14281) - 30426));
+        _$st98e620 = 45267;
+        break;
+      case 45267:
+        if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && _0xce4c98 !== _0x1a724a.wave) {
+          _0x1a724a.wave = _0xce4c98;
+          _0x1a724a.sessionToken = deriveSessionToken(_0x1a724a.playerId, _0x1a724a.wave);
+        }
+        _$st98e620 = 1753;
+        break;
+      case 44378:
+        _0x1a724a.playerY = Math.max(-((_$k6af9a9[1] ^ 6669) + 2 * (_$k6af9a9[1] & 6669) - 33990), Math.min((_$k6af9a9[1] ^ 14231) + 2 * (_$k6af9a9[1] & 14231) - 41552, _0x1a724a.playerY + _0x91e3b * ((_$k6af9a9[2] ^ 12753) + 2 * (_$k6af9a9[2] & 12753) - 13847) * _0x4deae2));
+        _$st98e620 = 60042;
+        break;
+      case 60042:
+        for (let i = 0; i < _0x1a724a.obstacles.length; i++) {
+          const ob = _0x1a724a.obstacles[i];
+          ob.z += ob.speed * _0x4deae2;
+          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && ob.z > (_$k6af9a9[0] ^ 1247) + 2 * (_$k6af9a9[0] & 1247) - 17888) {
+            ob.z = -((_$k6af9a9[0] ^ 12088) + 2 * (_$k6af9a9[0] & 12088) - 28661);
+            _0x1a724a.score += (_$k6af9a9[2] ^ 4762) + 2 * (_$k6af9a9[2] & 4762) - 5855;
+          }
+          const dx = ob.x - _0x1a724a.playerX;
+          const dy = ob.y - _0x1a724a.playerY;
+          const dz = ob.z;
+          const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && dist < 1.65) {
+            const dmg = calculateDamage(dist, ob.speed, _0x1a724a.shield);
+            if ((_$p62f401 * (_$p62f401 + 1) & 1) === 0 && dmg > 0) {
+              _0x1a724a.hp = Math.max(0, _0x1a724a.hp - dmg);
+              _0x1a724a.shield = Math.max(0, _0x1a724a.shield - ((_$k6af9a9[0] ^ 7998) + 2 * (_$k6af9a9[0] & 7998) - 24639));
+              _0x1a724a.hits += 1;
+              ob.z = -((_$k6af9a9[0] ^ 13196) + 2 * (_$k6af9a9[0] & 13196) - 29769);
+            }
+          }
+        }
+        _$st98e620 = 29695;
+        break;
+      case 41977:
+        _0x1a724a.playerX = Math.max(-((_$k6af9a9[2] ^ 1230) + 2 * (_$k6af9a9[2] & 1230) - 2323), Math.min((_$k6af9a9[2] ^ 12833) + 2 * (_$k6af9a9[2] & 12833) - 13926, _0x1a724a.playerX + _0x1df720 * ((_$k6af9a9[2] ^ 14084) + 2 * (_$k6af9a9[2] & 14084) - 15178) * _0x4deae2));
+        _$st98e620 = 44378;
+        break;
+    }
+  }
+}
+function createAsteroidField(_0x83ef4b) {
+  const _0x32822 = new IcosahedronGeometry(0.55, 0);
+  const _0x6f1e5e = new MeshStandardMaterial({ color: 6583435, roughness: 0.65, metalness: 0.25 });
+  const _0xf356d4 = new InstancedMesh(_0x32822, _0x6f1e5e, _0x83ef4b);
+  const _0x3dd6d4 = new Object3D();
+  function _0x876124(_0x2d0a9f, _0xe2b62c) {
+    for (let i = 0; i < _0x2d0a9f.length; i++) {
+      const ob = _0x2d0a9f[i];
+      _0x3dd6d4.position.set(ob.x, ob.y, ob.z);
+      _0x3dd6d4.rotation.set(_0xe2b62c * 0.7 + i * 0.1, _0xe2b62c * 0.5 + i * 0.2, 0);
+      _0x3dd6d4.updateMatrix();
+      _0xf356d4.setMatrixAt(i, _0x3dd6d4.matrix);
+    }
+    _0xf356d4.instanceMatrix.needsUpdate = true;
+  }
+  return { mesh: _0xf356d4, updateInstances: _0x876124 };
+}
+const _$sba1f90 = ["U2BseHhYQloYDamssbiBid7zh+Xt+/ndxYHc3yMkKnclPQsWETYManZ4TExOWO6hrLazn8SIsu7m5v/hl6/I1sIwKzUzTRAaG0MqdUljFS1WWECyrbOxz46NlZL4pejH5cXR3o9HMDAxNUoOHRxgLyk5aSFSaEDv9eGvpdfviKeF5fH+tJCGj5aEamh8ZUBSQFNSeG1zPlp8SFdW7O/+4/7ZwtDU/ens8eXDzNKbN2dqeWRFVFRNBX5keSAMQVdEQKWjuLGJxsLYgeXw9eHHyM6ZmWsqMiQCCQ1aWSwtLjkgHQIRFLiCvra2j5Hc367x0Oz+2MGUjUUvLQUDAxYXAxlmbDspDVZNV1uvoKi8gYmtmIb57eW2hYjM1dcpKQg+NR4vGgB/b2c4OwpVWVb676SwoZuInJXq7K26ooKVl4y6NA==", "Snl1YWFBW0MBFLC1qKGYkMfqnvz04uDE3JjFxjo9M248JBIPCC8Vc29hVVVXQfe4ta+qht2Rq/f//+b4jrbRz9spMiwqVAkDAlozbFB6DDRPQVmrtKqo1peUjIvhvPHe/NzIx5ZeKSkoLFMXBAV5NjAgcDhbSEC3pfikuJyYx9PJ8fnxpcfWyIneBixrNFdUWVJfPC0kJBZEbEpHsPXu7uPQmoCevOzv76DF79OCLn5zYHlGU1RGPyoSdW9WDwddSLa+gaKYkJTB1bPs4O+ElomOmmBxZH9YRkBPSiUyPjsgCzFUSLfs5qWpnZ2AntTx9e/5koCE2TMya2t6W0VfQkkgNTA/GB8WDxvn8/7GgZua08vx8ujgxJGFg8c8JG89KBYeIQJ4cHQtKFdbS0uyrJqvp52PyM/1/fnu+p3J48/HNz4wYVRPSFFEMysrPB4XAipMvoKCvZeWu4yG+u6ns6nG3sGZfDwpLScBWk9MPy43Nj4SFgQf+OLt4+DVm5WHjbCxovvkysrSzXp2ZXxZSUFJUBhg"];
+const _$cc18cf0 = /* @__PURE__ */ Object.create(null);
+function _$dc50dc9(i) {
+  const idx = i - 963;
+  if (_$cc18cf0[idx] !== void 0) return _$cc18cf0[idx];
+  const b64 = _$sba1f90[idx];
+  let bytes;
+  if (typeof Buffer !== "undefined") {
+    bytes = Buffer.from(b64, "base64");
+  } else {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+  }
+  const key = 79 + idx * 7 & 255;
+  const out = new Uint8Array(bytes.length);
+  for (let j = 0; j < bytes.length; j++) {
+    out[j] = bytes[j] ^ (key ^ j * 7 + 63 & 255) & 255;
+  }
+  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
+  _$cc18cf0[idx] = str;
+  return str;
+}
+function getShieldShaderSpec() {
+  return { vertexShader: _$dc50dc9(963), fragmentShader: _$dc50dc9(964) };
+}
+function createShieldMaterial() {
+  let _0xb599af;
+  let _$std43d01 = 61164;
+  while (_$std43d01 !== 33770) {
+    switch (_$std43d01) {
+      case 61164:
+        _0xb599af = getShieldShaderSpec();
+        _$std43d01 = 47896;
+        break;
+      case 47896:
+        return new ShaderMaterial({ transparent: true, uniforms: { uTime: { value: 0 }, uDanger: { value: 0 } }, vertexShader: _0xb599af.vertexShader, fragmentShader: _0xb599af.fragmentShader });
+    }
+  }
+}
+const _$pe58179 = (function(n) {
+  return (n | 0) + (typeof globalThis === "object" ? 2 : 4);
+})(47);
+const _$kdd936b = (function(a, m) {
+  const r = [];
+  for (let i = 0; i < a.length; i++) r.push(a[i] ^ m);
+  return r;
+})([13188, 26334, 4941], 2012);
+const _$sdfc402 = ["h5rz0MA=", "i4Xh", "kYzl18kiJg==", "sJDl19oSJhJt", "rA==", "jq7b6eQ1DQ==", "sQ==", "vA==", "pw==", "e3EBLSPbqZrx", "Y0M2BAnJ/9Ck", "eFgtHxLE4tu5tg=="];
+const _$c788b0a = /* @__PURE__ */ Object.create(null);
+function _$d41b084(i) {
+  const idx = i - 657;
+  if (_$c788b0a[idx] !== void 0) return _$c788b0a[idx];
+  const b64 = _$sdfc402[idx];
+  let bytes;
+  if (typeof Buffer !== "undefined") {
+    bytes = Buffer.from(b64, "base64");
+  } else {
+    const bin = atob(b64);
+    bytes = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+  }
+  const key = 68 + idx * 7 & 255;
+  const out = new Uint8Array(bytes.length);
+  for (let j = 0; j < bytes.length; j++) {
+    out[j] = bytes[j] ^ (key ^ j * 19 + 168 & 255) & 255;
+  }
+  const str = typeof TextDecoder !== "undefined" ? new TextDecoder().decode(out) : Buffer.from(out).toString("utf8");
+  _$c788b0a[idx] = str;
+  return str;
+}
+function _0xf3d564() {
+  let _0xe93c7b;
+  let _0x701f2a;
+  let _0xfff367;
+  let _0x287d6;
+  let _0x1babf7;
+  let _0x32b3ec;
+  let _0x089a;
+  let _0x71edd0;
+  let _0x49f712;
+  let _0x333d30;
+  let _0x9a3999;
+  let _0xe27aa4;
+  let _0x7ad5a7;
+  function _0x17e0d4(_0xec0129) {
+    let _0x289307;
+    let _$stf76cce = 15943;
+    while (_$stf76cce !== 4568) {
+      switch (_$stf76cce) {
+        case 8751:
+          _0x089a.uniforms.uDanger.value = 1 - _0x701f2a.hp / ((_$kdd936b[0] ^ 5880) + 2 * (_$kdd936b[0] & 5880) - 19180);
+          _$stf76cce = 37381;
+          break;
+        case 12927:
+          _0x089a.uniforms.uTime.value = _0xe27aa4;
+          _$stf76cce = 8751;
+          break;
+        case 15943:
+          _0x289307 = performance.now();
+          _$stf76cce = 32783;
+          break;
+        case 32783:
+          _0xe27aa4 += _0xec0129;
+          _$stf76cce = 3459;
+          break;
+        case 51741:
+          if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && _0x7ad5a7.length > (_$kdd936b[1] ^ 12821) + 2 * (_$kdd936b[1] & 12821) - 37415) _0x7ad5a7.shift();
+          _$stf76cce = 4568;
+          break;
+        case 3459:
+          stepSimulation(_0x701f2a, _0xec0129, _0x333d30, _0x9a3999);
+          _$stf76cce = 25692;
+          break;
+        case 25692:
+          _0x71edd0.position.set(_0x701f2a.playerX, _0x701f2a.playerY, 0);
+          _$stf76cce = 12927;
+          break;
+        case 19546:
+          _0x7ad5a7.push(performance.now() - _0x289307);
+          _$stf76cce = 51741;
+          break;
+        case 37381:
+          _0x49f712.updateInstances(_0x701f2a.obstacles, _0xe27aa4);
+          _$stf76cce = 23724;
+          break;
+        case 23724:
+          _0x1babf7.render(_0xfff367, _0x287d6);
+          _$stf76cce = 19546;
+          break;
+      }
+    }
+  }
+  let _0x20e38d;
+  function _0x1175f8(_0xfaf77d) {
+    let _0x2926f4;
+    let _$st527685 = 33067;
+    while (_$st527685 !== 58396) {
+      switch (_$st527685) {
+        case 56694:
+          _0x20e38d = _0xfaf77d;
+          _$st527685 = 4672;
+          break;
+        case 12888:
+          requestAnimationFrame(_0x1175f8);
+          _$st527685 = 58396;
+          break;
+        case 4672:
+          _0x17e0d4(_0x2926f4);
+          _$st527685 = 3138;
+          break;
+        case 3138:
+          if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && _0xe93c7b) {
+            _0xe93c7b.textContent = `HP ${_0x701f2a.hp} | SHD ${_0x701f2a.shield} | SCORE ${_0x701f2a.score} | W${_0x701f2a.wave} | ${_0x701f2a.sessionToken} | ${_0x701f2a.scoreSignature}`;
+          }
+          _$st527685 = 12888;
+          break;
+        case 33067:
+          _0x2926f4 = Math.min(0.05, (_0xfaf77d - _0x20e38d) / ((_$kdd936b[1] ^ 1865) + 2 * (_$kdd936b[1] & 1865) - 25699));
+          _$st527685 = 56694;
+          break;
+      }
+    }
+  }
+  let _0x303035;
+  let _$stdec83d = 11091;
+  while (_$stdec83d !== 42415) {
+    switch (_$stdec83d) {
+      case 34709:
+        _0x71edd0 = new Mesh(new OctahedronGeometry(0.8, 1), _0x089a);
+        _$stdec83d = 2291;
+        break;
+      case 38686:
+        _0x089a = createShieldMaterial();
+        _$stdec83d = 34709;
+        break;
+      case 20414:
+        document.body.appendChild(_0x1babf7.domElement);
+        _$stdec83d = 35117;
+        break;
+      case 50018:
+        _0x20e38d = performance.now();
+        _$stdec83d = 43406;
+        break;
+      case 47511:
+        _0x1babf7 = new WebGLRenderer({ antialias: true });
+        _$stdec83d = 64815;
+        break;
+      case 25429:
+        _0x49f712 = createAsteroidField(_0x701f2a.obstacles.length);
+        _$stdec83d = 13827;
+        break;
+      case 50829:
+        _0x287d6.lookAt(0, 0, -((_$kdd936b[1] ^ 1010) + 2 * (_$kdd936b[1] & 1010) - 25834));
+        _$stdec83d = 47511;
+        break;
+      case 64815:
+        _0x1babf7.setSize(window.innerWidth, window.innerHeight);
+        _$stdec83d = 20414;
+        break;
+      case 17036:
+        _0xfff367.background = new Color((_$kdd936b[1] ^ 7062) + 2 * (_$kdd936b[1] & 7062) + 297854);
+        _$stdec83d = 29614;
+        break;
+      case 7760:
+        _0xfff367.add(new AmbientLight(3359061, 0.9));
+        _$stdec83d = 38686;
+        break;
+      case 52401:
+        _0x7ad5a7 = [];
+        _$stdec83d = 50018;
+        break;
+      case 36633:
+        _0xfff367.add(_0x32b3ec);
+        _$stdec83d = 7760;
+        break;
+      case 17038:
+        window.addEventListener(_$d41b084(657), () => {
+          let _$st5d6971 = 56954;
+          while (_$st5d6971 !== 3791) {
+            switch (_$st5d6971) {
+              case 56954:
+                _0x333d30 = 0;
+                _$st5d6971 = 5988;
+                break;
+              case 5988:
+                _0x9a3999 = 0;
+                _$st5d6971 = 3791;
+                break;
+            }
+          }
+        });
+        _$stdec83d = 25746;
+        break;
+      case 19437:
+        _0x9a3999 = 0;
+        _$stdec83d = 12161;
+        break;
+      case 35858:
+        _0x333d30 = 0;
+        _$stdec83d = 19437;
+        break;
+      case 773:
+        _0x701f2a = createInitialState(_$d41b084(666), (_$kdd936b[1] ^ 4267) + 2 * (_$kdd936b[1] & 4267) - 28501);
+        _$stdec83d = 3605;
+        break;
+      case 43406:
+        _0x303035 = { ready: true, webglError: null, frameTimesMs: _0x7ad5a7, runFrames(_0xa22ab3) {
+          let _0x1f30e8;
+          let _0x1a070a;
+          let _$st8eadc2 = 42960;
+          while (_$st8eadc2 !== 51907) {
+            switch (_$st8eadc2) {
+              case 42960:
+                _0x1f30e8 = [];
+                _$st8eadc2 = 27086;
+                break;
+              case 52141:
+                return { avgFrameMs: _0x1a070a, score: _0x701f2a.score, signature: _0x701f2a.scoreSignature, token: _0x701f2a.sessionToken };
+              case 41882:
+                _0x1a070a = _0x1f30e8.reduce((_0xbaa628, _0xe0c356) => _0xbaa628 + _0xe0c356, 0) / Math.max(1, _0x1f30e8.length);
+                _$st8eadc2 = 52141;
+                break;
+              case 27086:
+                for (let i = 0; i < _0xa22ab3; i++) {
+                  const s0 = performance.now();
+                  _0x17e0d4(1 / ((_$kdd936b[2] ^ 16005) + 2 * (_$kdd936b[2] & 16005) - 21210));
+                  _0x1f30e8.push(performance.now() - s0);
+                }
+                _$st8eadc2 = 41882;
+                break;
+            }
+          }
+        } };
+        _$stdec83d = 5418;
+        break;
+      case 13827:
+        _0xfff367.add(_0x49f712.mesh);
+        _$stdec83d = 35858;
+        break;
+      case 21206:
+        _0x287d6.position.set(0, 2.5, (_$kdd936b[1] ^ 15169) + 2 * (_$kdd936b[1] & 15169) - 39994);
+        _$stdec83d = 50829;
+        break;
+      case 12161:
+        window.addEventListener(_$d41b084(659), (_0x7753ff) => {
+          let _$ste1afde = 47495;
+          while (_$ste1afde !== 57415) {
+            switch (_$ste1afde) {
+              case 3620:
+                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(662) || _0x7753ff.key === _$d41b084(663))) _0x9a3999 = 1;
+                _$ste1afde = 55288;
+                break;
+              case 55288:
+                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(667) || _0x7753ff.key === _$d41b084(665))) _0x9a3999 = -1;
+                _$ste1afde = 57415;
+                break;
+              case 23437:
+                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(668) || _0x7753ff.key === _$d41b084(661))) _0x333d30 = 1;
+                _$ste1afde = 3620;
+                break;
+              case 47495:
+                if ((_$pe58179 * (_$pe58179 + 1) & 1) === 0 && (_0x7753ff.key === _$d41b084(660) || _0x7753ff.key === _$d41b084(664))) _0x333d30 = -1;
+                _$ste1afde = 23437;
+                break;
+            }
+          }
+        });
+        _$stdec83d = 17038;
+        break;
+      case 3605:
+        _0xfff367 = new Scene();
+        _$stdec83d = 17036;
+        break;
+      case 2291:
+        _0xfff367.add(_0x71edd0);
+        _$stdec83d = 25429;
+        break;
+      case 36026:
+        requestAnimationFrame(_0x1175f8);
+        _$stdec83d = 42415;
+        break;
+      case 29614:
+        _0x287d6 = new PerspectiveCamera((_$kdd936b[1] ^ 8990) + 2 * (_$kdd936b[1] & 8990) - 33759, window.innerWidth / window.innerHeight, 0.1, (_$kdd936b[0] ^ 14520) + 2 * (_$kdd936b[0] & 14520) - 27720);
+        _$stdec83d = 21206;
+        break;
+      case 11091:
+        _0xe93c7b = document.getElementById(_$d41b084(658));
+        _$stdec83d = 773;
+        break;
+      case 5418:
+        window.__ORBITAL_BENCH__ = _0x303035;
+        _$stdec83d = 36026;
+        break;
+      case 25746:
+        _0xe27aa4 = 0;
+        _$stdec83d = 52401;
+        break;
+      case 24312:
+        _0x32b3ec.position.set((_$kdd936b[1] ^ 2180) + 2 * (_$kdd936b[1] & 2180) - 27008, (_$kdd936b[1] ^ 7469) + 2 * (_$kdd936b[1] & 7469) - 32293, (_$kdd936b[1] ^ 2229) + 2 * (_$kdd936b[1] & 2229) - 27055);
+        _$stdec83d = 36633;
+        break;
+      case 35117:
+        _0x32b3ec = new DirectionalLight(9684477, 2.2);
+        _$stdec83d = 24312;
+        break;
+    }
+  }
+}
+_0xf3d564();

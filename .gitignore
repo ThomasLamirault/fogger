@@ -1,0 +1,14 @@
+# Rust
+/target/
+
+# Node
+node_modules/
+**/dist/
+**/*.tsbuildinfo
+
+# Fogger private build artifacts (Symbol Maps, build reports)
+.fogger/
+
+# OS / Editor
+.DS_Store
+*.swp

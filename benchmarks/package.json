@@ -1,0 +1,24 @@
+{
+  "name": "@fogger/benchmarks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "bench:threejs": "tsc -p tsconfig.json && node dist/run-threejs-bench.js",
+    "bench:fps": "tsc -p tsconfig.json && node dist/bench-fps.js"
+  },
+  "dependencies": {
+    "@fogger/js": "*",
+    "deobfuscator": "^2.4.5",
+    "playwright": "^1.50.0",
+    "webcrack": "^2.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "fogger-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "fogger"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+fogger-core = { path = "../fogger-core" }
+fogger-protocol = { path = "../fogger-protocol" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
