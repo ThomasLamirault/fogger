@@ -1,3 +1,4 @@
+import type { NodePath } from "@babel/traverse";
 import * as t from "@babel/types";
 import { parse } from "@babel/parser";
 import { traverse } from "../babel-compat.js";
@@ -6,12 +7,22 @@ import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
 import type { Tier } from "../types.js";
 
+function rotl32(v: number, r: number): number {
+  return ((v << r) | (v >>> (32 - r))) >>> 0;
+}
+
+function rotr32(v: number, r: number): number {
+  return ((v >>> r) | (v << (32 - r))) >>> 0;
+}
+
 /**
- * Polymorphic Mixed Boolean-Arithmetic (MBA) constant encoding + bitwise identity rewriting.
+ * Polymorphic Mixed Boolean-Arithmetic (MBA) constant encoding + bitwise identity rewriting
+ * + IEEE-754 bit-exact Floating-Point MBA (FLOB-inspired).
  * - Small/medium integers (|n| <= 1_000_000) rotate across 4 algebraically distinct MBA identities
  *   backed by a runtime-initialized module key array.
- * - Large 32-bit unsigned integers (1_000_000 < n <= 0xffffffff) use 32-bit runtime XOR masks
- *   so LCG/hash magic constants never appear in plaintext.
+ * - Large 32-bit unsigned integers (1_000_000 < n <= 0xffffffff) use 32-bit runtime XOR masks.
+ * - Finite non-integer IEEE-754 floats are split into (hi32, lo32) bit-words, rotated and XOR-masked
+ *   against the runtime key array, and reconstructed bit-exactly via a lazy-cached DataView helper.
  */
 export function runMbaConstantsPass(
   ast: t.File,
@@ -19,10 +30,10 @@ export function runMbaConstantsPass(
   prng: SeededPrng,
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>
-): { encodedConstants: number } {
+): { encodedConstants: number; encodedFloats: number } {
   const keyArrIdent = prng.ident("_$k");
   // Slots 0..2: small positive keys for MBA arithmetic identities
-  // Slots 3..4: full 31-bit keys for large uint32 XOR constant encoding
+  // Slots 3..4: full 31-bit keys for large uint32 & IEEE-754 float hi/lo XOR encoding
   const keys = [
     prng.int(1024, 32767),
     prng.int(1024, 32767),
@@ -32,6 +43,7 @@ export function runMbaConstantsPass(
   ];
 
   let encodedConstants = 0;
+  let encodedFloats = 0;
   let usedKeyArray = false;
 
   // Rewrite pure bitwise XOR expressions into equivalent signed-32-bit safe MBA:
@@ -78,6 +90,8 @@ export function runMbaConstantsPass(
   const makeKeyRef = (slot: number): t.MemberExpression =>
     t.memberExpression(t.identifier(keyArrIdent), track(t.numericLiteral(slot)), true);
 
+  const floatTargets: Array<{ path: NodePath<t.NumericLiteral>; value: number }> = [];
+
   traverse(ast, {
     NumericLiteral(path) {
       if (createdNodes.has(path.node)) return;
@@ -99,6 +113,13 @@ export function runMbaConstantsPass(
       }
 
       const n = path.node.value;
+
+      // Finite non-integer IEEE-754 floats -> collect for bit-exact Float MBA table
+      if (Number.isFinite(n) && !Number.isInteger(n)) {
+        floatTargets.push({ path, value: n });
+        return;
+      }
+
       if (!Number.isInteger(n) || Math.abs(n) < 2) {
         return;
       }
@@ -194,6 +215,89 @@ export function runMbaConstantsPass(
     },
   });
 
+  // Emit IEEE-754 bit-exact Float MBA table + lazy-cached reconstructor
+  if (floatTargets.length > 0) {
+    const uniqueFloats = Array.from(new Set(floatTargets.map((item) => item.value)));
+    const shuffledFloats = prng.shuffle(uniqueFloats);
+    const slotByFloat = new Map<number, number>();
+    shuffledFloats.forEach((v, i) => slotByFloat.set(v, i));
+
+    const fBuf = new ArrayBuffer(8);
+    const fDv = new DataView(fBuf);
+    const rotBase = prng.int(3, 25);
+    const fStride = (prng.nextUint32() | 1) >>> 0;
+    const fIdxBias = prng.int(100, 999);
+
+    const interleavedWords: number[] = [];
+    for (let idx = 0; idx < shuffledFloats.length; idx++) {
+      fDv.setFloat64(0, shuffledFloats[idx], false);
+      const hi = fDv.getUint32(0, false);
+      const lo = fDv.getUint32(4, false);
+      const r = ((rotBase + idx * 5) % 29) + 1;
+      const s = Math.imul(idx + 1, fStride) >>> 0;
+      const hiEnc = (rotl32(hi, r) ^ keys[3] ^ s) >>> 0;
+      const loEnc = (rotr32(lo, r) ^ keys[4] ^ (Math.imul(s, 3) >>> 0)) >>> 0;
+      interleavedWords.push(hiEnc, loEnc);
+    }
+
+    const fTableIdent = prng.ident("_$ft");
+    const fCacheIdent = prng.ident("_$fc");
+    const fFlagIdent = prng.ident("_$ff");
+    const fViewIdent = prng.ident("_$fv");
+    const fDecodeIdent = prng.ident("_$f");
+    for (const id of [fTableIdent, fCacheIdent, fFlagIdent, fViewIdent, fDecodeIdent]) {
+      protectedIds.add(id);
+    }
+
+    const pArg = prng.ident("_0x");
+    const vIdx = prng.ident("_0x");
+    const vRot = prng.ident("_0x");
+    const vMix = prng.ident("_0x");
+    const vX = prng.ident("_0x");
+    const vY = prng.ident("_0x");
+    const vHi = prng.ident("_0x");
+    const vLo = prng.ident("_0x");
+    const vOut = prng.ident("_0x");
+
+    const floatRuntimeSource = `
+      const ${fTableIdent} = ${JSON.stringify(interleavedWords)};
+      const ${fCacheIdent} = new Float64Array(${shuffledFloats.length});
+      const ${fFlagIdent} = new Uint8Array(${shuffledFloats.length});
+      const ${fViewIdent} = new DataView(new ArrayBuffer(8));
+      function ${fDecodeIdent}(${pArg}) {
+        const ${vIdx} = ${pArg} - ${fIdxBias};
+        if (${fFlagIdent}[${vIdx}]) return ${fCacheIdent}[${vIdx}];
+        const ${vRot} = ((${rotBase} + ${vIdx} * 5) % 29) + 1;
+        const ${vMix} = Math.imul(${vIdx} + 1, ${fStride}) >>> 0;
+        const ${vX} = (${fTableIdent}[${vIdx} * 2] ^ ${keyArrIdent}[3] ^ ${vMix}) >>> 0;
+        const ${vY} = (${fTableIdent}[${vIdx} * 2 + 1] ^ ${keyArrIdent}[4] ^ (Math.imul(${vMix}, 3) >>> 0)) >>> 0;
+        const ${vHi} = ((${vX} >>> ${vRot}) | (${vX} << (32 - ${vRot}))) >>> 0;
+        const ${vLo} = ((${vY} << ${vRot}) | (${vY} >>> (32 - ${vRot}))) >>> 0;
+        ${fViewIdent}.setUint32(0, ${vHi}, false);
+        ${fViewIdent}.setUint32(4, ${vLo}, false);
+        const ${vOut} = ${fViewIdent}.getFloat64(0, false);
+        ${fCacheIdent}[${vIdx}] = ${vOut};
+        ${fFlagIdent}[${vIdx}] = 1;
+        return ${vOut};
+      }
+    `;
+
+    for (const target of floatTargets) {
+      const slot = slotByFloat.get(target.value)!;
+      target.path.replaceWith(
+        t.callExpression(t.identifier(fDecodeIdent), [
+          track(t.numericLiteral(slot + fIdxBias)),
+        ])
+      );
+      encodedFloats++;
+      encodedConstants++;
+    }
+
+    const floatRuntimeAst = parse(floatRuntimeSource, { sourceType: "module" });
+    insertRuntimeStatements(ast, floatRuntimeAst.program.body, tierMap);
+    usedKeyArray = true;
+  }
+
   if (usedKeyArray) {
     protectedIds.add(keyArrIdent);
     const mask = (prng.nextUint32() & 0x7fffffff) | 0x105;
@@ -209,5 +313,5 @@ export function runMbaConstantsPass(
     insertRuntimeStatements(ast, initAst.program.body, tierMap);
   }
 
-  return { encodedConstants };
+  return { encodedConstants, encodedFloats };
 }

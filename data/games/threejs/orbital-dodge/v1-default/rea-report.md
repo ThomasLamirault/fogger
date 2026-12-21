@@ -28,7 +28,7 @@ npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbit
 | Complete Evidence JSON size | `2.77 MB` (`~922k` tokens) | `14.90 MB` (`~4.97M` tokens) | **5.39x** *(454x over REA's 32 KB agent budget)* |
 | Secret / symbol leaks in full 14.9 MB Evidence | — | **0** (`ORB_V1_SEAL`, alphabet, GLSL, symbol/property names) | Blocked |
 
-*(Evidence SHA-256: `obfuscated` = `f8b31d015cd672952166f902187b0d589bdd0faba50b9ec5c37333b0bc5a5255`, `baseline` = `971bd2b8b20676546785078a05c2b869ffa9cbd5647d639f3d584799e4692df9`.)*
+*(Updated 2026-12-21 with IEEE-754 Float MBA: `obfuscated` = `61 792 B`, `semantic_unknowns` = **`4 355`** (`4.36x` vs baseline), complete Evidence = **`15.52 MB`** (`~5.17M` tokens, `474x` budget), and caller-side float guard `1.65` eliminated — `0 / 25` leaked markers.)*
 
 ---
 

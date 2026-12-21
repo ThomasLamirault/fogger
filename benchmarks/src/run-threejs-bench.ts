@@ -64,6 +64,9 @@ const SECRET_MARKERS = [
   "updateInstances",
   '"E_CHK"',
   '"base64"',
+  // IEEE-754 Float MBA markers (physics/hitbox thresholds)
+  "1.65",
+  "1.8",
 ];
 
 function findGameChunk(distDir: string): string {

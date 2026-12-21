@@ -373,4 +373,52 @@ describe("fogger-js transformModule seam", () => {
     const state = modA.createState(21);
     expect(modB.readState(state)).toBe("SIG-21|TOK-21|42|KEEP_ME");
   });
+
+  it("obfuscates IEEE-754 floating-point literals with bit-exact reconstruction while leaving hot-tier floats untouched", async () => {
+    const source = `
+      /* @fogger:hot */
+      export function hotScale(v) {
+        return v * 0.75;
+      }
+
+      /* @fogger:standard */
+      export function physicsCheck(dist, vel, shield) {
+        if (dist >= 1.65) return 0;
+        const factor = (1.65 - dist) * 1.8;
+        const absorb = shield * 0.42;
+        const fine = vel * 3.141592653589793 - 0.000125;
+        return factor + fine - absorb;
+      }
+    `;
+
+    const res = transformModule(source, "src/physics.js", makePlan(), "standard");
+
+    // Standard-tier float literals must NOT appear in plaintext
+    expect(res.code).not.toContain("1.65");
+    expect(res.code).not.toContain("1.8");
+    expect(res.code).not.toContain("0.42");
+    expect(res.code).not.toContain("3.141592653589793");
+    expect(res.code).not.toContain("0.000125");
+    // Hot-tier float stays fast and un-obfuscated
+    expect(res.code).toContain("0.75");
+
+    const orig = await evalExports<{
+      hotScale: (v: number) => number;
+      physicsCheck: (d: number, v: number, s: number) => number;
+    }>(source);
+    const obf = await evalExports<{
+      hotScale: (v: number) => number;
+      physicsCheck: (d: number, v: number, s: number) => number;
+    }>(res.code);
+
+    expect(obf.hotScale(4)).toBe(orig.hotScale(4));
+    for (const [d, v, s] of [
+      [2.0, 10, 40],
+      [1.65, 10, 40],
+      [0.85, 14.5, 22],
+      [0.01, 0.25, 0],
+    ]) {
+      expect(Object.is(obf.physicsCheck(d, v, s), orig.physicsCheck(d, v, s))).toBe(true);
+    }
+  });
 });
