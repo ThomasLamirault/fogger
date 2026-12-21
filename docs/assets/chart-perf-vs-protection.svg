@@ -27,22 +27,22 @@
   <text x="38" y="150" fill="#94a3b8" font-size="10">Zoomed JS + WebGL Tick Time (scale: 0.00 → 0.10 ms):</text>
 
   <text x="38" y="176" fill="#cbd5e1" font-size="10.5">Baseline</text>
-  <rect x="130" y="164" width="186" height="16" rx="4" fill="#475569"/>
-  <text x="324" y="176" fill="#e2e8f0" font-size="10">0.049 ms</text>
+  <rect x="130" y="164" width="209" height="16" rx="4" fill="#475569"/>
+  <text x="347" y="176" fill="#e2e8f0" font-size="10">0.055 ms</text>
 
-  <text x="38" y="206" fill="#4ade80" font-size="10.5" font-weight="bold">Fogger v2</text>
-  <rect x="130" y="194" width="186" height="16" rx="4" fill="#22c55e"/>
-  <rect x="316" y="194" width="50" height="16" rx="3" fill="#38bdf8"/>
-  <text x="372" y="206" fill="#38bdf8" font-size="10" font-weight="bold">0.063 ms</text>
+  <text x="38" y="206" fill="#4ade80" font-size="10.5" font-weight="bold">Fogger v3</text>
+  <rect x="130" y="194" width="209" height="16" rx="4" fill="#22c55e"/>
+  <rect x="339" y="194" width="19" height="16" rx="3" fill="#38bdf8"/>
+  <text x="366" y="206" fill="#38bdf8" font-size="10" font-weight="bold">0.060 ms</text>
 
   <!-- Delta Callout -->
   <rect x="38" y="228" width="380" height="36" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.6"/>
-  <text x="52" y="250" fill="#4ade80" font-size="11" font-weight="bold">Delta: +0.013 ms/frame</text>
-  <text x="404" y="250" fill="#bbf7d0" font-size="10" text-anchor="end">&lt; 0.08% of 60 FPS budget</text>
+  <text x="52" y="250" fill="#4ade80" font-size="11" font-weight="bold">Delta: +0.005 ms/frame</text>
+  <text x="404" y="250" fill="#bbf7d0" font-size="10" text-anchor="end">&lt; 0.03% of 60 FPS budget</text>
 
   <!-- RIGHT PANEL: Secret Leak Reduction Across Hardening Iterations -->
   <rect x="460" y="20" width="420" height="260" rx="10" fill="#0b1224" stroke="#334155" stroke-width="1.2"/>
-  <text x="478" y="46" fill="#f8fafc" font-size="14" class="heading">Static Secret Leaks (Baseline → v1.1 → v2)</text>
+  <text x="478" y="46" fill="#f8fafc" font-size="14" class="heading">Static Secret Leaks (Baseline → v1.1 → v3)</text>
   <text x="478" y="64" fill="#94a3b8" font-size="10">Clean-Room AI Static Challenges (C1–C4) &amp; 25 Auto Markers</text>
 
   <!-- Axis baseline y=218, max bar height=110 (4 challenges) -->
@@ -64,12 +64,12 @@
   <text x="673" y="236" fill="#fbbf24" font-size="10.5" text-anchor="middle">Fogger v1.1</text>
   <text x="673" y="250" fill="#94a3b8" font-size="9" text-anchor="middle">(Round 1)</text>
 
-  <!-- Column 3: Fogger v2 + Float MBA (0/4 secrets/formulas/GLSL, 0/25 auto markers!) -->
+  <!-- Column 3: Fogger v3 (Float MBA + Unified 42-case VM: 0/4 secrets, 0/25 auto markers!) -->
   <rect x="765" y="210" width="66" height="8" rx="3" fill="#22c55e"/>
   <text x="798" y="198" fill="#4ade80" font-size="12" font-weight="bold" text-anchor="middle">0 / 4</text>
   <text x="798" y="182" fill="#86efac" font-size="9.5" text-anchor="middle">0/25 auto</text>
-  <text x="798" y="236" fill="#4ade80" font-size="10.5" font-weight="bold" text-anchor="middle">Fogger v2</text>
-  <text x="798" y="250" fill="#86efac" font-size="9" text-anchor="middle">(+Float MBA)</text>
+  <text x="798" y="236" fill="#4ade80" font-size="10.5" font-weight="bold" text-anchor="middle">Fogger v3</text>
+  <text x="798" y="250" fill="#86efac" font-size="9" text-anchor="middle">(Unified VM)</text>
 
-  <text x="478" y="272" fill="#64748b" font-size="8.5">*Round 1 leaked module-level tables (C1/C3/C4); v2 sealed all secrets inside encrypted VMs.</text>
+  <text x="478" y="272" fill="#64748b" font-size="8.5">*Round 1 leaked module-level tables (C1/C3/C4); v3 seals all secrets in unified 42-case VMs.</text>
 </svg>

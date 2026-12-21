@@ -294,7 +294,7 @@ describe("fogger-js transformModule seam", () => {
 
   it("inlines critical module constants into the encrypted VM pool, hides VM header keys, and obfuscates the VM interpreter itself", async () => {
     const source = `
-      const ROUNDS = [19, 43, 71, 107];
+      const ROUNDS = [19, 43, 71, 1079];
       const PEPPER = "ORB_V1_SEAL";
 
       /* @fogger:critical */
@@ -313,10 +313,10 @@ describe("fogger-js transformModule seam", () => {
     // No module-level string table or hoisted secret constants outside the VM
     expect(res.metrics.encrypted_strings).toBe(0);
     expect(res.code).not.toContain("ORB_V1_SEAL");
-    expect(res.code).not.toMatch(/\b107\b/);
+    expect(res.code).not.toMatch(/\b1079\b/);
     expect(res.code).not.toContain("_$s");
-    // VM call site takes only 3 args (payload, env, args) — no plaintext key/stride literals
-    expect(res.code).toMatch(/return _\$vm[a-f0-9]+\("[^"]+",\[\],\[[^\]]*\]\)/);
+    // Merged VM dispatcher: single unified payload constant + numeric fnToken call site (no per-fn payload/key literals)
+    expect(res.code).toMatch(/return _\$vm[a-f0-9]+\(\d+,\[\],\[[^\]]*\]\)/);
     // VM interpreter itself must be obfuscated (MBA key array + opaque predicate, no plaintext "E_CHK" or "base64")
     expect(res.code).not.toContain('"E_CHK"');
     expect(res.code).not.toContain('"base64"');
@@ -420,5 +420,76 @@ describe("fogger-js transformModule seam", () => {
     ]) {
       expect(Object.is(obf.physicsCheck(d, v, s), orig.physicsCheck(d, v, s))).toBe(true);
     }
+  });
+
+  it("merges multiple critical functions into one unified encrypted VM container with super-opcodes and duplicated handlers", async () => {
+    const source = `
+      const TABLE = [5, 11, 23];
+
+      /* @fogger:critical */
+      export function fnA(x, y) {
+        let sum = x + 17;
+        for (let i = 0; i < TABLE.length; i++) {
+          sum = (sum + TABLE[i] + y) | 0;
+        }
+        return "ALPHA:" + sum;
+      }
+
+      /* @fogger:critical */
+      export function fnB(a, b) {
+        const diff = a - b;
+        if (!diff) return "ZERO";
+        return "BETA:" + ((diff * 3) ^ 42);
+      }
+
+      /* @fogger:critical */
+      export function fnC(n) {
+        let acc = 1;
+        for (let i = 1; i <= n; i++) {
+          acc = (acc * i) | 0;
+        }
+        return "GAMMA:" + acc;
+      }
+    `;
+
+    const res = transformModule(source, "src/merged.js", makePlan(), "critical");
+
+    expect(res.metrics.virtualized_functions).toBe(3);
+    // All 3 critical functions must be merged into ONE single Base64 VM container
+    const b64Matches = [...res.code.matchAll(/"([A-Za-z0-9+/]{32,}={0,2})"/g)];
+    expect(b64Matches.length).toBe(1);
+
+    // VM interpreter must contain > 35 switch cases (base + super-opcodes + duplicated alias handlers)
+    const caseMatches = [...res.code.matchAll(/\bcase \d+:/g)];
+    expect(caseMatches.length).toBeGreaterThan(35);
+
+    // Zero secrets leaked
+    expect(res.code).not.toContain("ALPHA:");
+    expect(res.code).not.toContain("BETA:");
+    expect(res.code).not.toContain("GAMMA:");
+
+    const orig = await evalExports<{
+      fnA: (x: number, y: number) => string;
+      fnB: (a: number, b: number) => string;
+      fnC: (n: number) => string;
+    }>(source);
+    const obf = await evalExports<{
+      fnA: (x: number, y: number) => string;
+      fnB: (a: number, b: number) => string;
+      fnC: (n: number) => string;
+    }>(res.code);
+
+    expect(obf.fnA(10, 4)).toBe(orig.fnA(10, 4));
+    expect(obf.fnB(15, 7)).toBe(orig.fnB(15, 7));
+    expect(obf.fnB(9, 9)).toBe(orig.fnB(9, 9));
+    expect(obf.fnC(6)).toBe(orig.fnC(6));
+
+    // Tampering 1 byte in the unified container must break integrity check across all merged functions
+    const payload = b64Matches[0][1];
+    const buf = Buffer.from(payload, "base64");
+    buf[Math.floor(buf.length / 2)] ^= 0xff;
+    const tamperedCode = res.code.replace(payload, buf.toString("base64"));
+    const tampered = await evalExports<{ fnB: (a: number, b: number) => string }>(tamperedCode);
+    expect(() => tampered.fnB(15, 7)).toThrow();
   });
 });

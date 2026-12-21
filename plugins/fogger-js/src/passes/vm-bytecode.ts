@@ -16,7 +16,7 @@ export class VmUnsupportedError extends Error {
   }
 }
 
-const LOGICAL_OPCODES = [
+const BASE_OPCODES = [
   "PUSH_CONST",
   "PUSH_UNDEF",
   "PUSH_NULL",
@@ -47,7 +47,39 @@ const LOGICAL_OPCODES = [
   "RETURN",
 ] as const;
 
+/**
+ * Fused composite super-opcodes (anti-VMSpec instruction fusion) collapsing
+ * frequent stack sequences into single dispatch cycles.
+ */
+const SUPER_OPCODES = [
+  "LOAD_LOCAL_BIN_CONST",
+  "LOAD_LOCAL_BIN_LOCAL",
+  "INC_LOCAL",
+  "STORE_LOCAL_POP",
+  "LOAD_LOCAL_JMP_FALSE",
+] as const;
+
+const LOGICAL_OPCODES = [...BASE_OPCODES, ...SUPER_OPCODES] as const;
+
 type OpName = (typeof LOGICAL_OPCODES)[number];
+
+/**
+ * High-frequency opcodes allocated two distinct opcode bytes backed by
+ * structurally distinct handler bodies (many-to-one polymorphic dispatch).
+ */
+const ALIASED_OPCODES = [
+  "PUSH_CONST",
+  "LOAD_LOCAL",
+  "STORE_LOCAL",
+  "BIN_OP",
+  "JMP",
+  "JMP_IF_FALSE",
+  "GET_PROP",
+  "CALL",
+  "CALL_METHOD",
+] as const;
+
+const ALIASED_OPCODE_SET = new Set<OpName>(ALIASED_OPCODES);
 
 const BIN_OPS = [
   "+",
@@ -78,15 +110,20 @@ const UN_OPS = ["!", "-", "+", "~", "typeof", "void"] as const;
 
 type BinOp = (typeof BIN_OPS)[number];
 type UnOp = (typeof UN_OPS)[number];
+type ConstValue = number | string | boolean | null | undefined;
 
 interface VmEncodingConfig {
-  opMap: Record<OpName, number>;
+  opMap: Record<OpName, number[]>;
   binOpMap: Record<BinOp, number>;
   unOpMap: Record<UnOp, number>;
   opMaskInit: number;
   opMaskStride: number;
   hdrMask0: number;
   hdrMask1: number;
+  envMixA: number;
+  envMixB: number;
+  envMixC: number;
+  envMixD: number;
   hashInit: number;
   hashPrime: number;
 }
@@ -100,14 +137,39 @@ function computeSeededHash(data: Uint8Array, hashInit: number, hashPrime: number
   return h >>> 0;
 }
 
+/**
+ * Deterministic environment-bound runtime byte derived from live JS built-ins
+ * (anti-CASCADE isolated prelude extraction). Identical across Node and browsers.
+ */
+function computeEnvMix(enc: VmEncodingConfig): number {
+  return (
+    ((typeof Object.freeze === "function" ? enc.envMixA : 0) ^
+      (Math.imul(enc.envMixB, enc.envMixC) & 255) ^
+      (Array.prototype.push.length << 4) ^
+      (typeof Uint8Array === "function" ? enc.envMixD : 0)) &
+    255
+  );
+}
+
 interface LoopContext {
   breakPatches: number[];
   continuePatches: number[];
 }
 
+interface CompiledFunction {
+  numLocals: number;
+  rawCode: number[];
+  opOffsets: number[];
+  jumpPatchOffsets: number[];
+  constPatchOffsets: Array<{ offset: number; value: ConstValue }>;
+  envBindings: Array<{ name: string; writable: boolean }>;
+}
+
 class FunctionCompiler {
   private readonly code: number[] = [];
-  private readonly consts: Array<number | string | boolean | null | undefined> = [];
+  private readonly opOffsets: number[] = [];
+  private readonly jumpPatchOffsets: number[] = [];
+  private readonly constPatchOffsets: Array<{ offset: number; value: ConstValue }> = [];
   private readonly locals = new Map<string, number>();
   private readonly envNames: string[] = [];
   private readonly envIndex = new Map<string, number>();
@@ -116,15 +178,11 @@ class FunctionCompiler {
 
   constructor(
     private readonly enc: VmEncodingConfig,
+    private readonly prng: SeededPrng,
     private readonly fnName: string
   ) {}
 
-  compile(fnPath: NodePath<t.Function>): {
-    numLocals: number;
-    consts: Array<number | string | boolean | null | undefined>;
-    bytecode: Uint8Array;
-    envBindings: Array<{ name: string; writable: boolean }>;
-  } {
+  compile(fnPath: NodePath<t.Function>): CompiledFunction {
     const fn = fnPath.node;
     if (fn.async) {
       throw new VmUnsupportedError(`VM does not support async function '${this.fnName}'`);
@@ -145,9 +203,7 @@ class FunctionCompiler {
         this.emitBinOpCode("===");
         const skipPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
         this.compileExpr(param.right);
-        this.emitOp("STORE_LOCAL");
-        this.emitU16(slot);
-        this.emitOp("POP");
+        this.emitStoreLocalPop(slot);
         this.patchJump(skipPatch, this.code.length);
       } else {
         throw new VmUnsupportedError(
@@ -173,8 +229,10 @@ class FunctionCompiler {
 
     return {
       numLocals: this.locals.size,
-      consts: this.consts,
-      bytecode: new Uint8Array(this.code),
+      rawCode: this.code,
+      opOffsets: this.opOffsets,
+      jumpPatchOffsets: this.jumpPatchOffsets,
+      constPatchOffsets: this.constPatchOffsets,
       envBindings: this.envNames.map((name) => ({
         name,
         writable: this.envWritable.has(name),
@@ -190,6 +248,13 @@ class FunctionCompiler {
     return slot;
   }
 
+  private getLocalSlot(node: t.Node): number | undefined {
+    if (t.isIdentifier(node) && node.name !== "undefined") {
+      return this.locals.get(node.name);
+    }
+    return undefined;
+  }
+
   private getOrAddEnv(name: string, writable: boolean): number {
     if (writable) this.envWritable.add(name);
     const existing = this.envIndex.get(name);
@@ -200,17 +265,27 @@ class FunctionCompiler {
     return idx;
   }
 
-  private addConst(val: number | string | boolean | null | undefined): number {
-    const idx = this.consts.findIndex((c) => Object.is(c, val));
-    if (idx !== -1) return idx;
-    this.consts.push(val);
-    return this.consts.length - 1;
+  private emitOp(op: OpName): void {
+    const choices = this.enc.opMap[op];
+    const opByte =
+      choices.length === 1 ? choices[0] : choices[this.prng.int(0, choices.length - 1)];
+    this.opOffsets.push(this.code.length);
+    this.code.push(opByte);
   }
 
-  private emitOp(op: OpName): void {
-    const offset = this.code.length;
-    const mask = (this.enc.opMaskInit + Math.imul(offset, this.enc.opMaskStride)) & 0xff;
-    this.code.push((this.enc.opMap[op] ^ mask) & 0xff);
+  private emitConstRef(val: ConstValue): void {
+    this.constPatchOffsets.push({ offset: this.code.length, value: val });
+    this.code.push(0, 0);
+  }
+
+  private emitPushConst(val: ConstValue): void {
+    this.emitOp("PUSH_CONST");
+    this.emitConstRef(val);
+  }
+
+  private emitStoreLocalPop(slot: number): void {
+    this.emitOp("STORE_LOCAL_POP");
+    this.emitU16(slot);
   }
 
   private emitBinOpCode(op: BinOp): void {
@@ -231,11 +306,30 @@ class FunctionCompiler {
     this.code.push((v >>> 8) & 0xff, v & 0xff);
   }
 
-  private emitJumpPlaceholder(op: "JMP" | "JMP_IF_FALSE" | "JMP_IF_TRUE" | "JMP_IF_NOT_NULLISH" | "PUSH_TRY"): number {
+  private emitJumpPlaceholder(
+    op: "JMP" | "JMP_IF_FALSE" | "JMP_IF_TRUE" | "JMP_IF_NOT_NULLISH" | "PUSH_TRY"
+  ): number {
     this.emitOp(op);
     const pos = this.code.length;
+    this.jumpPatchOffsets.push(pos);
     this.code.push(0, 0);
     return pos;
+  }
+
+  private emitLocalJumpFalsePlaceholder(localSlot: number): number {
+    this.emitOp("LOAD_LOCAL_JMP_FALSE");
+    this.emitU16(localSlot);
+    const pos = this.code.length;
+    this.jumpPatchOffsets.push(pos);
+    this.code.push(0, 0);
+    return pos;
+  }
+
+  private emitJumpTo(op: "JMP" | "JMP_IF_TRUE" | "JMP_IF_FALSE", target: number): void {
+    this.emitOp(op);
+    const pos = this.code.length;
+    this.jumpPatchOffsets.push(pos);
+    this.emitU16(target);
   }
 
   private patchJump(pos: number, target: number): void {
@@ -285,6 +379,63 @@ class FunctionCompiler {
     walk(node);
   }
 
+  /**
+   * Compiles an expression whose result is discarded (ExpressionStatement, for-loop update/init),
+   * emitting fused INC_LOCAL and STORE_LOCAL_POP super-opcodes when applicable.
+   */
+  private compileVoidExpr(expr: t.Expression): void {
+    if (t.isUpdateExpression(expr) && t.isIdentifier(expr.argument)) {
+      const localSlot = this.getLocalSlot(expr.argument);
+      if (localSlot !== undefined) {
+        this.emitOp("INC_LOCAL");
+        this.emitU16(localSlot);
+        this.emitU8(expr.operator === "++" ? 1 : 0);
+        return;
+      }
+    }
+
+    if (t.isAssignmentExpression(expr) && t.isIdentifier(expr.left)) {
+      const localSlot = this.getLocalSlot(expr.left);
+      if (localSlot !== undefined) {
+        const compoundOp = expr.operator === "=" ? null : expr.operator.slice(0, -1);
+        if (compoundOp) {
+          if (!BIN_OPS.includes(compoundOp as BinOp)) {
+            throw new VmUnsupportedError(
+              `VM does not support assignment operator '${expr.operator}' in '${this.fnName}'`
+            );
+          }
+          const binOp = compoundOp as BinOp;
+          if (t.isNumericLiteral(expr.right) || t.isStringLiteral(expr.right)) {
+            this.emitOp("LOAD_LOCAL_BIN_CONST");
+            this.emitU16(localSlot);
+            this.emitU8(this.enc.binOpMap[binOp]);
+            this.emitConstRef(expr.right.value);
+          } else {
+            const rightSlot = this.getLocalSlot(expr.right);
+            if (rightSlot !== undefined) {
+              this.emitOp("LOAD_LOCAL_BIN_LOCAL");
+              this.emitU16(localSlot);
+              this.emitU8(this.enc.binOpMap[binOp]);
+              this.emitU16(rightSlot);
+            } else {
+              this.emitOp("LOAD_LOCAL");
+              this.emitU16(localSlot);
+              this.compileExpr(expr.right);
+              this.emitBinOpCode(binOp);
+            }
+          }
+        } else {
+          this.compileExpr(expr.right);
+        }
+        this.emitStoreLocalPop(localSlot);
+        return;
+      }
+    }
+
+    this.compileExpr(expr);
+    this.emitOp("POP");
+  }
+
   private compileStmt(stmt: t.Statement): void {
     if (t.isEmptyStatement(stmt)) return;
 
@@ -304,16 +455,13 @@ class FunctionCompiler {
         } else {
           this.emitOp("PUSH_UNDEF");
         }
-        this.emitOp("STORE_LOCAL");
-        this.emitU16(slot);
-        this.emitOp("POP");
+        this.emitStoreLocalPop(slot);
       }
       return;
     }
 
     if (t.isExpressionStatement(stmt)) {
-      this.compileExpr(stmt.expression);
-      this.emitOp("POP");
+      this.compileVoidExpr(stmt.expression);
       return;
     }
 
@@ -334,8 +482,14 @@ class FunctionCompiler {
     }
 
     if (t.isIfStatement(stmt)) {
-      this.compileExpr(stmt.test);
-      const elsePatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      const testLocal = this.getLocalSlot(stmt.test);
+      let elsePatch: number;
+      if (testLocal !== undefined) {
+        elsePatch = this.emitLocalJumpFalsePlaceholder(testLocal);
+      } else {
+        this.compileExpr(stmt.test);
+        elsePatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      }
       this.compileStmt(stmt.consequent);
       if (stmt.alternate) {
         const endPatch = this.emitJumpPlaceholder("JMP");
@@ -352,12 +506,17 @@ class FunctionCompiler {
       const loopStart = this.code.length;
       const ctx: LoopContext = { breakPatches: [], continuePatches: [] };
       this.loops.push(ctx);
-      this.compileExpr(stmt.test);
-      const exitPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      const testLocal = this.getLocalSlot(stmt.test);
+      let exitPatch: number;
+      if (testLocal !== undefined) {
+        exitPatch = this.emitLocalJumpFalsePlaceholder(testLocal);
+      } else {
+        this.compileExpr(stmt.test);
+        exitPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      }
       this.compileStmt(stmt.body);
       for (const p of ctx.continuePatches) this.patchJump(p, loopStart);
-      this.emitOp("JMP");
-      this.emitU16(loopStart);
+      this.emitJumpTo("JMP", loopStart);
       const loopEnd = this.code.length;
       this.patchJump(exitPatch, loopEnd);
       for (const p of ctx.breakPatches) this.patchJump(p, loopEnd);
@@ -373,8 +532,7 @@ class FunctionCompiler {
       const testStart = this.code.length;
       for (const p of ctx.continuePatches) this.patchJump(p, testStart);
       this.compileExpr(stmt.test);
-      this.emitOp("JMP_IF_TRUE");
-      this.emitU16(bodyStart);
+      this.emitJumpTo("JMP_IF_TRUE", bodyStart);
       const loopEnd = this.code.length;
       for (const p of ctx.breakPatches) this.patchJump(p, loopEnd);
       this.loops.pop();
@@ -386,8 +544,7 @@ class FunctionCompiler {
         if (t.isVariableDeclaration(stmt.init)) {
           this.compileStmt(stmt.init);
         } else {
-          this.compileExpr(stmt.init);
-          this.emitOp("POP");
+          this.compileVoidExpr(stmt.init);
         }
       }
       const testStart = this.code.length;
@@ -395,18 +552,21 @@ class FunctionCompiler {
       this.loops.push(ctx);
       let exitPatch: number | null = null;
       if (stmt.test) {
-        this.compileExpr(stmt.test);
-        exitPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+        const testLocal = this.getLocalSlot(stmt.test);
+        if (testLocal !== undefined) {
+          exitPatch = this.emitLocalJumpFalsePlaceholder(testLocal);
+        } else {
+          this.compileExpr(stmt.test);
+          exitPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+        }
       }
       this.compileStmt(stmt.body);
       const updateStart = this.code.length;
       for (const p of ctx.continuePatches) this.patchJump(p, updateStart);
       if (stmt.update) {
-        this.compileExpr(stmt.update);
-        this.emitOp("POP");
+        this.compileVoidExpr(stmt.update);
       }
-      this.emitOp("JMP");
-      this.emitU16(testStart);
+      this.emitJumpTo("JMP", testStart);
       const loopEnd = this.code.length;
       if (exitPatch !== null) this.patchJump(exitPatch, loopEnd);
       for (const p of ctx.breakPatches) this.patchJump(p, loopEnd);
@@ -433,12 +593,9 @@ class FunctionCompiler {
     }
 
     if (t.isSwitchStatement(stmt)) {
-      // Lower switch via hidden local discriminant
       const discSlot = this.allocLocal(`__sw_${this.code.length}`);
       this.compileExpr(stmt.discriminant);
-      this.emitOp("STORE_LOCAL");
-      this.emitU16(discSlot);
-      this.emitOp("POP");
+      this.emitStoreLocalPop(discSlot);
 
       const ctx: LoopContext = { breakPatches: [], continuePatches: [] };
       this.loops.push(ctx);
@@ -448,10 +605,17 @@ class FunctionCompiler {
 
       stmt.cases.forEach((c, idx) => {
         if (c.test) {
-          this.emitOp("LOAD_LOCAL");
-          this.emitU16(discSlot);
-          this.compileExpr(c.test);
-          this.emitBinOpCode("===");
+          if (t.isNumericLiteral(c.test) || t.isStringLiteral(c.test)) {
+            this.emitOp("LOAD_LOCAL_BIN_CONST");
+            this.emitU16(discSlot);
+            this.emitU8(this.enc.binOpMap["==="]);
+            this.emitConstRef(c.test.value);
+          } else {
+            this.emitOp("LOAD_LOCAL");
+            this.emitU16(discSlot);
+            this.compileExpr(c.test);
+            this.emitBinOpCode("===");
+          }
           caseBodyPatches.push({
             caseIdx: idx,
             patch: this.emitJumpPlaceholder("JMP_IF_TRUE"),
@@ -492,9 +656,7 @@ class FunctionCompiler {
       this.patchJump(tryPatch, this.code.length);
       if (stmt.handler.param && t.isIdentifier(stmt.handler.param)) {
         const slot = this.allocLocal(stmt.handler.param.name);
-        this.emitOp("STORE_LOCAL");
-        this.emitU16(slot);
-        this.emitOp("POP");
+        this.emitStoreLocalPop(slot);
       } else {
         this.emitOp("POP");
       }
@@ -510,16 +672,12 @@ class FunctionCompiler {
 
   private compileExpr(expr: t.Expression | t.PrivateName | t.SpreadElement): void {
     if (t.isNumericLiteral(expr)) {
-      const idx = this.addConst(expr.value);
-      this.emitOp("PUSH_CONST");
-      this.emitU16(idx);
+      this.emitPushConst(expr.value);
       return;
     }
 
     if (t.isStringLiteral(expr)) {
-      const idx = this.addConst(expr.value);
-      this.emitOp("PUSH_CONST");
-      this.emitU16(idx);
+      this.emitPushConst(expr.value);
       return;
     }
 
@@ -552,17 +710,13 @@ class FunctionCompiler {
 
     if (t.isTemplateLiteral(expr)) {
       if (expr.quasis.length === 1 && expr.expressions.length === 0) {
-        const idx = this.addConst(expr.quasis[0].value.cooked ?? expr.quasis[0].value.raw);
-        this.emitOp("PUSH_CONST");
-        this.emitU16(idx);
+        this.emitPushConst(expr.quasis[0].value.cooked ?? expr.quasis[0].value.raw);
         return;
       }
       let started = false;
       for (let i = 0; i < expr.quasis.length; i++) {
         const qVal = expr.quasis[i].value.cooked ?? expr.quasis[i].value.raw;
-        const idx = this.addConst(qVal);
-        this.emitOp("PUSH_CONST");
-        this.emitU16(idx);
+        this.emitPushConst(qVal);
         if (started) {
           this.emitBinOpCode("+");
         }
@@ -585,9 +739,28 @@ class FunctionCompiler {
           `VM does not support binary operator '${expr.operator}' in '${this.fnName}'`
         );
       }
+      const binOp = expr.operator as BinOp;
+      const leftSlot = this.getLocalSlot(expr.left);
+      if (leftSlot !== undefined) {
+        if (t.isNumericLiteral(expr.right) || t.isStringLiteral(expr.right)) {
+          this.emitOp("LOAD_LOCAL_BIN_CONST");
+          this.emitU16(leftSlot);
+          this.emitU8(this.enc.binOpMap[binOp]);
+          this.emitConstRef(expr.right.value);
+          return;
+        }
+        const rightSlot = this.getLocalSlot(expr.right);
+        if (rightSlot !== undefined) {
+          this.emitOp("LOAD_LOCAL_BIN_LOCAL");
+          this.emitU16(leftSlot);
+          this.emitU8(this.enc.binOpMap[binOp]);
+          this.emitU16(rightSlot);
+          return;
+        }
+      }
       this.compileExpr(expr.left);
       this.compileExpr(expr.right);
-      this.emitBinOpCode(expr.operator as BinOp);
+      this.emitBinOpCode(binOp);
       return;
     }
 
@@ -625,8 +798,14 @@ class FunctionCompiler {
     }
 
     if (t.isConditionalExpression(expr)) {
-      this.compileExpr(expr.test);
-      const altPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      const testLocal = this.getLocalSlot(expr.test);
+      let altPatch: number;
+      if (testLocal !== undefined) {
+        altPatch = this.emitLocalJumpFalsePlaceholder(testLocal);
+      } else {
+        this.compileExpr(expr.test);
+        altPatch = this.emitJumpPlaceholder("JMP_IF_FALSE");
+      }
       this.compileExpr(expr.consequent);
       const endPatch = this.emitJumpPlaceholder("JMP");
       this.patchJump(altPatch, this.code.length);
@@ -636,8 +815,7 @@ class FunctionCompiler {
     }
 
     if (t.isAssignmentExpression(expr)) {
-      const compoundOp =
-        expr.operator === "=" ? null : expr.operator.slice(0, -1);
+      const compoundOp = expr.operator === "=" ? null : expr.operator.slice(0, -1);
 
       if (t.isIdentifier(expr.left)) {
         const name = expr.left.name;
@@ -682,15 +860,10 @@ class FunctionCompiler {
               `VM does not support member assignment '${expr.operator}' in '${this.fnName}'`
             );
           }
-          // Re-evaluate simple object/key for compound member op via temp locals
           const keyTmp = this.allocLocal(`__mk_${this.code.length}`);
           const objTmp = this.allocLocal(`__mo_${this.code.length}`);
-          this.emitOp("STORE_LOCAL");
-          this.emitU16(keyTmp);
-          this.emitOp("POP");
-          this.emitOp("STORE_LOCAL");
-          this.emitU16(objTmp);
-          this.emitOp("POP");
+          this.emitStoreLocalPop(keyTmp);
+          this.emitStoreLocalPop(objTmp);
 
           this.emitOp("LOAD_LOCAL");
           this.emitU16(objTmp);
@@ -725,7 +898,6 @@ class FunctionCompiler {
       const name = expr.argument.name;
       const localSlot = this.locals.get(name);
       const binOp: BinOp = expr.operator === "++" ? "+" : "-";
-      const oneIdx = this.addConst(1);
 
       const load = () => {
         if (localSlot !== undefined) {
@@ -747,19 +919,30 @@ class FunctionCompiler {
       };
 
       if (expr.prefix) {
-        load();
-        this.emitOp("PUSH_CONST");
-        this.emitU16(oneIdx);
-        this.emitBinOpCode(binOp);
-        store();
+        if (localSlot !== undefined) {
+          this.emitOp("LOAD_LOCAL_BIN_CONST");
+          this.emitU16(localSlot);
+          this.emitU8(this.enc.binOpMap[binOp]);
+          this.emitConstRef(1);
+          this.emitOp("STORE_LOCAL");
+          this.emitU16(localSlot);
+        } else {
+          load();
+          this.emitPushConst(1);
+          this.emitBinOpCode(binOp);
+          store();
+        }
       } else {
         load();
         this.emitOp("DUP");
-        this.emitOp("PUSH_CONST");
-        this.emitU16(oneIdx);
+        this.emitPushConst(1);
         this.emitBinOpCode(binOp);
-        store();
-        this.emitOp("POP");
+        if (localSlot !== undefined) {
+          this.emitStoreLocalPop(localSlot);
+        } else {
+          store();
+          this.emitOp("POP");
+        }
       }
       return;
     }
@@ -789,17 +972,11 @@ class FunctionCompiler {
         if (prop.computed) {
           this.compileExpr(prop.key);
         } else if (t.isIdentifier(prop.key)) {
-          const idx = this.addConst(prop.key.name);
-          this.emitOp("PUSH_CONST");
-          this.emitU16(idx);
+          this.emitPushConst(prop.key.name);
         } else if (t.isStringLiteral(prop.key)) {
-          const idx = this.addConst(prop.key.value);
-          this.emitOp("PUSH_CONST");
-          this.emitU16(idx);
+          this.emitPushConst(prop.key.value);
         } else if (t.isNumericLiteral(prop.key)) {
-          const idx = this.addConst(String(prop.key.value));
-          this.emitOp("PUSH_CONST");
-          this.emitU16(idx);
+          this.emitPushConst(String(prop.key.value));
         } else {
           throw new VmUnsupportedError(`VM unsupported object key in '${this.fnName}'`);
         }
@@ -862,8 +1039,11 @@ class FunctionCompiler {
 
     if (t.isSequenceExpression(expr)) {
       expr.expressions.forEach((sub, idx) => {
-        this.compileExpr(sub);
-        if (idx < expr.expressions.length - 1) this.emitOp("POP");
+        if (idx < expr.expressions.length - 1) {
+          this.compileVoidExpr(sub);
+        } else {
+          this.compileExpr(sub);
+        }
       });
       return;
     }
@@ -882,9 +1062,7 @@ class FunctionCompiler {
     if (member.computed) {
       this.compileExpr(member.property);
     } else if (t.isIdentifier(member.property)) {
-      const idx = this.addConst(member.property.name);
-      this.emitOp("PUSH_CONST");
-      this.emitU16(idx);
+      this.emitPushConst(member.property.name);
     } else {
       throw new VmUnsupportedError(`VM unsupported member property in '${this.fnName}'`);
     }
@@ -986,10 +1164,14 @@ function inlineCriticalModuleConstants(
             allSafeInCritical = false;
             break;
           }
-          if (isArray && refPath.parentPath?.isMemberExpression() && refPath.parentPath.node.object === refPath.node) {
+          if (
+            isArray &&
+            refPath.parentPath?.isMemberExpression() &&
+            refPath.parentPath.node.object === refPath.node
+          ) {
             const mp = refPath.parentPath;
             if (
-              mp.parentPath?.isAssignmentExpression() && mp.parentPath.node.left === mp.node ||
+              (mp.parentPath?.isAssignmentExpression() && mp.parentPath.node.left === mp.node) ||
               mp.parentPath?.isUpdateExpression()
             ) {
               allSafeInCritical = false;
@@ -1017,24 +1199,108 @@ function inlineCriticalModuleConstants(
   });
 }
 
-function serializeAndEncryptPayload(
-  numLocals: number,
-  consts: Array<number | string | boolean | null | undefined>,
-  bytecode: Uint8Array,
+interface MergedFnEntry {
+  fnToken: number;
+  entryPc: number;
+  numLocals: number;
+}
+
+/**
+ * Merges all compiled critical functions in a module into ONE unified encrypted container:
+ * - Shared, Build-Seed-shuffled constant pool
+ * - Shuffled function bytecode blocks separated by random padding bytes
+ * - Global-PC-dependent dynamic opcode masking
+ * - Randomized function dispatch table (fnToken -> entryPc, numLocals)
+ * - 32-bit Seeded Integrity Hash + CBC-feedback stream cipher + environment-bound 2-byte header
+ */
+function buildAndEncryptUnifiedContainer(
+  items: Array<{ fnToken: number; compiled: CompiledFunction }>,
   xorInit: number,
   stride: number,
-  enc: VmEncodingConfig
+  enc: VmEncodingConfig,
+  prng: SeededPrng
 ): string {
+  // 1. Deduplicate and shuffle the shared constant pool across all merged functions
+  const uniqueConsts: ConstValue[] = [];
+  for (const { compiled } of items) {
+    for (const ref of compiled.constPatchOffsets) {
+      if (!uniqueConsts.some((c) => Object.is(c, ref.value))) {
+        uniqueConsts.push(ref.value);
+      }
+    }
+  }
+  const sharedConsts = prng.shuffle(uniqueConsts);
+  const findConstIdx = (val: ConstValue): number => {
+    const idx = sharedConsts.findIndex((c) => Object.is(c, val));
+    if (idx === -1) {
+      throw new Error("VM constant pool relocation invariant violated");
+    }
+    return idx;
+  };
+
+  // 2. Concatenate functions in shuffled order with random padding, relocating jumps & masking opcodes at global PC
+  const placementOrder = prng.shuffle(items);
+  const mergedCode: number[] = [];
+  const pushPad = () => {
+    const padLen = prng.int(4, 16);
+    for (let i = 0; i < padLen; i++) mergedCode.push(prng.int(0, 255));
+  };
+
+  pushPad();
+  const fnEntries: MergedFnEntry[] = [];
+
+  for (const { fnToken, compiled } of placementOrder) {
+    const entryPc = mergedCode.length;
+    const relocated = compiled.rawCode.slice();
+
+    for (const { offset, value } of compiled.constPatchOffsets) {
+      const idx = findConstIdx(value);
+      relocated[offset] = (idx >>> 8) & 0xff;
+      relocated[offset + 1] = idx & 0xff;
+    }
+
+    for (const jOff of compiled.jumpPatchOffsets) {
+      const localTarget = (relocated[jOff] << 8) | relocated[jOff + 1];
+      const globalTarget = entryPc + localTarget;
+      relocated[jOff] = (globalTarget >>> 8) & 0xff;
+      relocated[jOff + 1] = globalTarget & 0xff;
+    }
+
+    for (const oOff of compiled.opOffsets) {
+      const globalPc = entryPc + oOff;
+      const mask = (enc.opMaskInit + Math.imul(globalPc, enc.opMaskStride)) & 0xff;
+      relocated[oOff] = (relocated[oOff] ^ mask) & 0xff;
+    }
+
+    for (let i = 0; i < relocated.length; i++) mergedCode.push(relocated[i]);
+    fnEntries.push({ fnToken, entryPc, numLocals: compiled.numLocals });
+    pushPad();
+  }
+
+  if (mergedCode.length > 0xffff) {
+    throw new VmUnsupportedError(
+      `Unified VM bytecode length (${mergedCode.length}) exceeds 16-bit addressable range`
+    );
+  }
+
+  const shuffledEntries = prng.shuffle(fnEntries);
+
+  // 3. Serialize container body
   const chunks: number[] = [];
   const pushU16 = (v: number) => chunks.push((v >>> 8) & 0xff, v & 0xff);
 
-  pushU16(numLocals);
-  pushU16(consts.length);
+  pushU16(shuffledEntries.length);
+  for (const entry of shuffledEntries) {
+    pushU16(entry.fnToken);
+    pushU16(entry.entryPc);
+    pushU16(entry.numLocals);
+  }
 
+  pushU16(sharedConsts.length);
   const f64Buf = new ArrayBuffer(8);
   const f64View = new DataView(f64Buf);
 
-  for (const c of consts) {
+  for (const c of sharedConsts) {
     if (c === undefined) {
       chunks.push(0);
     } else if (c === null) {
@@ -1055,8 +1321,8 @@ function serializeAndEncryptPayload(
     }
   }
 
-  pushU16(bytecode.length);
-  for (let i = 0; i < bytecode.length; i++) chunks.push(bytecode[i]);
+  pushU16(mergedCode.length);
+  for (let i = 0; i < mergedCode.length; i++) chunks.push(mergedCode[i]);
 
   const body = new Uint8Array(chunks);
   const checksum = computeSeededHash(body, enc.hashInit, enc.hashPrime);
@@ -1068,10 +1334,12 @@ function serializeAndEncryptPayload(
   plain[3] = checksum & 0xff;
   plain.set(body, 4);
 
-  // Pack masked (xorInit, stride) inside a 2-byte payload header + CBC-feedback ciphertext
+  // 4. Environment-bound masked 2-byte header + CBC-feedback stream cipher
+  const envMix = computeEnvMix(enc);
   const encrypted = new Uint8Array(2 + plain.length);
-  encrypted[0] = (xorInit ^ enc.hdrMask0) & 0xff;
-  encrypted[1] = (stride ^ enc.hdrMask1) & 0xff;
+  encrypted[0] = (xorInit ^ enc.hdrMask0 ^ envMix) & 0xff;
+  encrypted[1] = (stride ^ enc.hdrMask1 ^ ((envMix >>> 1) & 0xff)) & 0xff;
+
   let state = xorInit & 0xff;
   for (let i = 0; i < plain.length; i++) {
     const pByte = plain[i];
@@ -1084,18 +1352,22 @@ function serializeAndEncryptPayload(
 
 function buildVmInterpreterAst(
   vmIdent: string,
+  vmCacheIdent: string,
+  unifiedPayloadB64: string,
   enc: VmEncodingConfig,
   prng: SeededPrng,
   outerProtectedIds: Set<string>
 ): t.Statement[] {
   // Randomize every interpreter-internal variable name so no static VM signature exists
-  const pPayload = prng.ident("_0x");
+  const pTok = prng.ident("_0x");
   const pEnv = prng.ident("_0x");
   const pArgs = prng.ident("_0x");
-  const vInit = prng.ident("_0x");
-  const vStride = prng.ident("_0x");
+  const vPl = prng.ident("_0x");
   const vRaw = prng.ident("_0x");
   const vBin = prng.ident("_0x");
+  const vEnvMix = prng.ident("_0x");
+  const vInit = prng.ident("_0x");
+  const vStride = prng.ident("_0x");
   const vBuf = prng.ident("_0x");
   const vKs = prng.ident("_0x");
   const vByte = prng.ident("_0x");
@@ -1103,6 +1375,10 @@ function buildVmInterpreterAst(
   const vHash = prng.ident("_0x");
   const vPos = prng.ident("_0x");
   const vU16 = prng.ident("_0x");
+  const vFc = prng.ident("_0x");
+  const vTbl = prng.ident("_0x");
+  const vFt = prng.ident("_0x");
+  const vEp = prng.ident("_0x");
   const vNl = prng.ident("_0x");
   const vCc = prng.ident("_0x");
   const vCs = prng.ident("_0x");
@@ -1113,11 +1389,13 @@ function buildVmInterpreterAst(
   const vSlice = prng.ident("_0x");
   const vCl = prng.ident("_0x");
   const vBc = prng.ident("_0x");
+  const vMeta = prng.ident("_0x");
   const vLoc = prng.ident("_0x");
   const vSt = prng.ident("_0x");
   const vTs = prng.ident("_0x");
   const vPc = prng.ident("_0x");
   const vR16 = prng.ident("_0x");
+  const vEvalBin = prng.ident("_0x");
   const vOp = prng.ident("_0x");
   const vErr = prng.ident("_0x");
   const vHnd = prng.ident("_0x");
@@ -1133,6 +1411,8 @@ function buildVmInterpreterAst(
   const vVal = prng.ident("_0x");
   const vFn = prng.ident("_0x");
   const vTgt = prng.ident("_0x");
+  const vSlot = prng.ident("_0x");
+  const vSlot2 = prng.ident("_0x");
 
   const strB64 = encodeCharCodeExpr("base64", prng.int(17, 113));
   const strUtf8 = encodeCharCodeExpr("utf8", prng.int(17, 113));
@@ -1183,61 +1463,125 @@ function buildVmInterpreterAst(
 
   const { opMap } = enc;
   const cases: Array<{ op: number; body: string }> = [
-    { op: opMap.PUSH_CONST, body: `${vSt}.push(${vCs}[${vR16}()]);break;` },
-    { op: opMap.PUSH_UNDEF, body: `${vSt}.push(undefined);break;` },
-    { op: opMap.PUSH_NULL, body: `${vSt}.push(null);break;` },
-    { op: opMap.PUSH_TRUE, body: `${vSt}.push(true);break;` },
-    { op: opMap.PUSH_FALSE, body: `${vSt}.push(false);break;` },
-    { op: opMap.DUP, body: `${vSt}.push(${vSt}[${vSt}.length-1]);break;` },
-    { op: opMap.POP, body: `${vSt}.pop();break;` },
-    { op: opMap.LOAD_LOCAL, body: `${vSt}.push(${vLoc}[${vR16}()]);break;` },
-    { op: opMap.STORE_LOCAL, body: `${vLoc}[${vR16}()]=${vSt}[${vSt}.length-1];break;` },
-    { op: opMap.LOAD_ENV, body: `${vSt}.push(${pEnv}[${vR16}()][0]());break;` },
-    { op: opMap.STORE_ENV, body: `${pEnv}[${vR16}()][1](${vSt}[${vSt}.length-1]);break;` },
+    // Primary base opcode handlers
+    { op: opMap.PUSH_CONST[0], body: `${vSt}.push(${vCs}[${vR16}()]);break;` },
+    { op: opMap.PUSH_UNDEF[0], body: `${vSt}.push(undefined);break;` },
+    { op: opMap.PUSH_NULL[0], body: `${vSt}.push(null);break;` },
+    { op: opMap.PUSH_TRUE[0], body: `${vSt}.push(true);break;` },
+    { op: opMap.PUSH_FALSE[0], body: `${vSt}.push(false);break;` },
+    { op: opMap.DUP[0], body: `${vSt}.push(${vSt}[${vSt}.length-1]);break;` },
+    { op: opMap.POP[0], body: `${vSt}.pop();break;` },
+    { op: opMap.LOAD_LOCAL[0], body: `${vSt}.push(${vLoc}[${vR16}()]);break;` },
+    { op: opMap.STORE_LOCAL[0], body: `${vLoc}[${vR16}()]=${vSt}[${vSt}.length-1];break;` },
+    { op: opMap.LOAD_ENV[0], body: `${vSt}.push(${pEnv}[${vR16}()][0]());break;` },
+    { op: opMap.STORE_ENV[0], body: `${pEnv}[${vR16}()][1](${vSt}[${vSt}.length-1]);break;` },
     {
-      op: opMap.NEW_ARRAY,
+      op: opMap.NEW_ARRAY[0],
       body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();${vSt}.push(${vArr});break;`,
     },
     {
-      op: opMap.NEW_OBJ,
+      op: opMap.NEW_OBJ[0],
       body: `const ${vN}=${vR16}();const ${vObj}={};const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--){const ${vVal}=${vSt}.pop();const ${vKey}=${vSt}.pop();${vArr}[${vI}]=[${vKey},${vVal}];}for(let ${vI}=0;${vI}<${vN};${vI}++)${vObj}[${vArr}[${vI}][0]]=${vArr}[${vI}][1];${vSt}.push(${vObj});break;`,
     },
-    { op: opMap.GET_PROP, body: `const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}.push(${vObj}[${vKey}]);break;` },
     {
-      op: opMap.SET_PROP,
+      op: opMap.GET_PROP[0],
+      body: `const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}.push(${vObj}[${vKey}]);break;`,
+    },
+    {
+      op: opMap.SET_PROP[0],
       body: `const ${vVal}=${vSt}.pop();const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vObj}[${vKey}]=${vVal};${vSt}.push(${vVal});break;`,
     },
     {
-      op: opMap.CALL,
+      op: opMap.CALL[0],
       body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vFn}=${vSt}.pop();${vSt}.push(${vFn}.apply(undefined,${vArr}));break;`,
     },
     {
-      op: opMap.CALL_METHOD,
+      op: opMap.CALL_METHOD[0],
       body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}.push(${vObj}[${vKey}].apply(${vObj},${vArr}));break;`,
     },
     {
-      op: opMap.NEW_CALL,
+      op: opMap.NEW_CALL[0],
       body: `const ${vN}=${vR16}();const ${vArr}=new Array(${vN});for(let ${vI}=${vN}-1;${vI}>=0;${vI}--)${vArr}[${vI}]=${vSt}.pop();const ${vFn}=${vSt}.pop();${vSt}.push(new ${vFn}(...${vArr}));break;`,
     },
     {
-      op: opMap.BIN_OP,
-      body: `const ${vSub}=${vBc}[${vPc}++];const ${vB}=${vSt}.pop();const ${vA}=${vSt}.pop();let ${vRes};switch(${vSub}){${shuffledBinCases}}${vSt}.push(${vRes});break;`,
+      op: opMap.BIN_OP[0],
+      body: `const ${vSub}=${vBc}[${vPc}++];const ${vB}=${vSt}.pop();const ${vA}=${vSt}.pop();${vSt}.push(${vEvalBin}(${vSub},${vA},${vB}));break;`,
     },
     {
-      op: opMap.UN_OP,
+      op: opMap.UN_OP[0],
       body: `const ${vSub}=${vBc}[${vPc}++];const ${vA}=${vSt}.pop();let ${vRes};switch(${vSub}){${shuffledUnCases}}${vSt}.push(${vRes});break;`,
     },
-    { op: opMap.JMP, body: `${vPc}=${vR16}();break;` },
-    { op: opMap.JMP_IF_FALSE, body: `const ${vTgt}=${vR16}();if(!${vSt}.pop())${vPc}=${vTgt};break;` },
-    { op: opMap.JMP_IF_TRUE, body: `const ${vTgt}=${vR16}();if(${vSt}.pop())${vPc}=${vTgt};break;` },
+    { op: opMap.JMP[0], body: `${vPc}=${vR16}();break;` },
+    { op: opMap.JMP_IF_FALSE[0], body: `const ${vTgt}=${vR16}();if(!${vSt}.pop())${vPc}=${vTgt};break;` },
+    { op: opMap.JMP_IF_TRUE[0], body: `const ${vTgt}=${vR16}();if(${vSt}.pop())${vPc}=${vTgt};break;` },
     {
-      op: opMap.JMP_IF_NOT_NULLISH,
+      op: opMap.JMP_IF_NOT_NULLISH[0],
       body: `const ${vTgt}=${vR16}();const ${vVal}=${vSt}.pop();if(${vVal}!==null&&${vVal}!==undefined)${vPc}=${vTgt};break;`,
     },
-    { op: opMap.PUSH_TRY, body: `${vTs}.push([${vR16}(),${vSt}.length]);break;` },
-    { op: opMap.POP_TRY, body: `${vTs}.pop();break;` },
-    { op: opMap.THROW, body: `throw ${vSt}.pop();` },
-    { op: opMap.RETURN, body: `return ${vSt}.pop();` },
+    { op: opMap.PUSH_TRY[0], body: `${vTs}.push([${vR16}(),${vSt}.length]);break;` },
+    { op: opMap.POP_TRY[0], body: `${vTs}.pop();break;` },
+    { op: opMap.THROW[0], body: `throw ${vSt}.pop();` },
+    { op: opMap.RETURN[0], body: `return ${vSt}.pop();` },
+
+    // Fused composite super-opcode handlers (anti-VMSpec)
+    {
+      op: opMap.LOAD_LOCAL_BIN_CONST[0],
+      body: `const ${vSlot}=${vR16}();const ${vSub}=${vBc}[${vPc}++];const ${vSlot2}=${vR16}();${vSt}[${vSt}.length]=${vEvalBin}(${vSub},${vLoc}[${vSlot}],${vCs}[${vSlot2}]);break;`,
+    },
+    {
+      op: opMap.LOAD_LOCAL_BIN_LOCAL[0],
+      body: `const ${vSlot}=${vR16}();const ${vSub}=${vBc}[${vPc}++];const ${vSlot2}=${vR16}();${vSt}.push(${vEvalBin}(${vSub},${vLoc}[${vSlot}],${vLoc}[${vSlot2}]));break;`,
+    },
+    {
+      op: opMap.INC_LOCAL[0],
+      body: `const ${vSlot}=${vR16}();const ${vSub}=${vBc}[${vPc}++];${vLoc}[${vSlot}]=${vSub}===1?${vLoc}[${vSlot}]+1:${vLoc}[${vSlot}]-1;break;`,
+    },
+    {
+      op: opMap.STORE_LOCAL_POP[0],
+      body: `${vLoc}[${vR16}()]=${vSt}.pop();break;`,
+    },
+    {
+      op: opMap.LOAD_LOCAL_JMP_FALSE[0],
+      body: `const ${vSlot}=${vR16}();const ${vTgt}=${vR16}();if(!${vLoc}[${vSlot}])${vPc}=${vTgt};break;`,
+    },
+
+    // Polymorphic duplicated alias handlers (structurally distinct AST bodies)
+    {
+      op: opMap.PUSH_CONST[1],
+      body: `const ${vSlot}=${vR16}();${vSt}[${vSt}.length]=${vCs}[${vSlot}];break;`,
+    },
+    {
+      op: opMap.LOAD_LOCAL[1],
+      body: `const ${vSlot}=${vR16}();${vSt}[${vSt}.length]=${vLoc}[${vSlot}];break;`,
+    },
+    {
+      op: opMap.STORE_LOCAL[1],
+      body: `const ${vSlot}=${vR16}();const ${vVal}=${vSt}.pop();${vSt}.push(${vVal});${vLoc}[${vSlot}]=${vVal};break;`,
+    },
+    {
+      op: opMap.BIN_OP[1],
+      body: `const ${vB}=${vSt}.pop();const ${vSub}=${vBc}[${vPc}++];const ${vA}=${vSt}.pop();${vSt}[${vSt}.length]=${vEvalBin}(${vSub},${vA},${vB});break;`,
+    },
+    {
+      op: opMap.JMP[1],
+      body: `const ${vTgt}=${vR16}();${vPc}=${vTgt}|0;break;`,
+    },
+    {
+      op: opMap.JMP_IF_FALSE[1],
+      body: `const ${vTgt}=${vR16}();const ${vVal}=${vSt}.pop();${vPc}=${vVal}?${vPc}:${vTgt};break;`,
+    },
+    {
+      op: opMap.GET_PROP[1],
+      body: `const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}[${vSt}.length]=${vObj}[${vKey}];break;`,
+    },
+    {
+      op: opMap.CALL[1],
+      body: `const ${vN}=${vR16}();const ${vArr}=${vSt}.splice(${vSt}.length-${vN},${vN});const ${vFn}=${vSt}.pop();${vSt}.push(${vFn}.apply(void 0,${vArr}));break;`,
+    },
+    {
+      op: opMap.CALL_METHOD[1],
+      body: `const ${vN}=${vR16}();const ${vArr}=${vSt}.splice(${vSt}.length-${vN},${vN});const ${vKey}=${vSt}.pop();const ${vObj}=${vSt}.pop();${vSt}[${vSt}.length]=${vObj}[${vKey}].apply(${vObj},${vArr});break;`,
+    },
   ];
 
   const shuffledCases = prng
@@ -1251,63 +1595,84 @@ function buildVmInterpreterAst(
   const hPrimeMasked = (enc.hashPrime ^ hMask) >>> 0;
 
   const code = `
-    function ${vmIdent}(${pPayload}, ${pEnv}, ${pArgs}) {
-      let ${vRaw};
-      if (typeof Buffer !== "undefined") {
-        ${vRaw} = Buffer.from(${pPayload}, ${strB64});
-      } else {
-        const ${vBin} = atob(${pPayload});
-        ${vRaw} = new Uint8Array(${vBin}.length);
-        for (let ${vI} = 0; ${vI} < ${vBin}.length; ${vI}++) ${vRaw}[${vI}] = ${vBin}.charCodeAt(${vI});
-      }
-      const ${vInit} = (${vRaw}[0] ^ ${enc.hdrMask0}) & 255;
-      const ${vStride} = (${vRaw}[1] ^ ${enc.hdrMask1}) & 255;
-      const ${vBuf} = new Uint8Array(${vRaw}.length - 2);
-      let ${vKs} = ${vInit} & 255;
-      for (let ${vI} = 0; ${vI} < ${vBuf}.length; ${vI}++) {
-        const ${vByte} = ${vRaw}[${vI} + 2] ^ ${vKs};
-        ${vBuf}[${vI}] = ${vByte};
-        ${vKs} = (Math.imul(${vKs} ^ ${vByte}, ${vStride}) + (${vI} & 31) + 1) & 255;
-      }
-      const ${vExp} = (((${vBuf}[0] << 24) | (${vBuf}[1] << 16) | (${vBuf}[2] << 8) | ${vBuf}[3]) >>> 0);
-      let ${vHash} = (${hInitMasked} ^ ${hMask}) >>> 0;
-      const ${vN} = (${hPrimeMasked} ^ ${hMask}) >>> 0;
-      for (let ${vI} = 4; ${vI} < ${vBuf}.length; ${vI}++) {
-        ${vHash} ^= ${vBuf}[${vI}];
-        ${vHash} = Math.imul(${vHash}, ${vN});
-      }
-      if ((${vHash} >>> 0) !== ${vExp}) {
-        throw new Error(${strChk});
-      }
-      let ${vPos} = 4;
-      const ${vU16} = () => { const ${vVal} = (${vBuf}[${vPos}] << 8) | ${vBuf}[${vPos} + 1]; ${vPos} += 2; return ${vVal}; };
-      const ${vNl} = ${vU16}();
-      const ${vCc} = ${vU16}();
-      const ${vCs} = new Array(${vCc});
-      const ${vDv} = new DataView(${vBuf}.buffer, ${vBuf}.byteOffset, ${vBuf}.byteLength);
-      const ${vTd} = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
-      for (let ${vI} = 0; ${vI} < ${vCc}; ${vI}++) {
-        const ${vTag} = ${vBuf}[${vPos}++];
-        if (${vTag} === 0) ${vCs}[${vI}] = undefined;
-        else if (${vTag} === 1) ${vCs}[${vI}] = null;
-        else if (${vTag} === 2) ${vCs}[${vI}] = false;
-        else if (${vTag} === 3) ${vCs}[${vI}] = true;
-        else if (${vTag} === 4) { ${vCs}[${vI}] = ${vDv}.getFloat64(${vPos}, false); ${vPos} += 8; }
-        else if (${vTag} === 5) {
-          const ${vLen} = ${vU16}();
-          const ${vSlice} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vLen});
-          ${vPos} += ${vLen};
-          ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString(${strUtf8});
+    var ${vmCacheIdent};
+    function ${vmIdent}(${pTok}, ${pEnv}, ${pArgs}) {
+      if (!${vmCacheIdent}) {
+        const ${vPl} = ${JSON.stringify(unifiedPayloadB64)};
+        let ${vRaw};
+        if (typeof Buffer !== "undefined") {
+          ${vRaw} = Buffer.from(${vPl}, ${strB64});
+        } else {
+          const ${vBin} = atob(${vPl});
+          ${vRaw} = new Uint8Array(${vBin}.length);
+          for (let ${vI} = 0; ${vI} < ${vBin}.length; ${vI}++) ${vRaw}[${vI}] = ${vBin}.charCodeAt(${vI});
         }
+        const ${vEnvMix} = (((typeof Object.freeze === "function" ? ${enc.envMixA} : 0) ^ (Math.imul(${enc.envMixB}, ${enc.envMixC}) & 255) ^ (Array.prototype.push.length << 4) ^ (typeof Uint8Array === "function" ? ${enc.envMixD} : 0)) & 255);
+        const ${vInit} = (${vRaw}[0] ^ ${enc.hdrMask0} ^ ${vEnvMix}) & 255;
+        const ${vStride} = (${vRaw}[1] ^ ${enc.hdrMask1} ^ ((${vEnvMix} >>> 1) & 255)) & 255;
+        const ${vBuf} = new Uint8Array(${vRaw}.length - 2);
+        let ${vKs} = ${vInit} & 255;
+        for (let ${vI} = 0; ${vI} < ${vBuf}.length; ${vI}++) {
+          const ${vByte} = ${vRaw}[${vI} + 2] ^ ${vKs};
+          ${vBuf}[${vI}] = ${vByte};
+          ${vKs} = (Math.imul(${vKs} ^ ${vByte}, ${vStride}) + (${vI} & 31) + 1) & 255;
+        }
+        const ${vExp} = (((${vBuf}[0] << 24) | (${vBuf}[1] << 16) | (${vBuf}[2] << 8) | ${vBuf}[3]) >>> 0);
+        let ${vHash} = (${hInitMasked} ^ ${hMask}) >>> 0;
+        const ${vN} = (${hPrimeMasked} ^ ${hMask}) >>> 0;
+        for (let ${vI} = 4; ${vI} < ${vBuf}.length; ${vI}++) {
+          ${vHash} ^= ${vBuf}[${vI}];
+          ${vHash} = Math.imul(${vHash}, ${vN});
+        }
+        if ((${vHash} >>> 0) !== ${vExp}) {
+          throw new Error(${strChk});
+        }
+        let ${vPos} = 4;
+        const ${vU16} = () => { const ${vVal} = (${vBuf}[${vPos}] << 8) | ${vBuf}[${vPos} + 1]; ${vPos} += 2; return ${vVal}; };
+        const ${vFc} = ${vU16}();
+        const ${vTbl} = Object.create(null);
+        for (let ${vI} = 0; ${vI} < ${vFc}; ${vI}++) {
+          const ${vFt} = ${vU16}();
+          const ${vEp} = ${vU16}();
+          const ${vNl} = ${vU16}();
+          ${vTbl}[${vFt}] = [${vEp}, ${vNl}];
+        }
+        const ${vCc} = ${vU16}();
+        const ${vCs} = new Array(${vCc});
+        const ${vDv} = new DataView(${vBuf}.buffer, ${vBuf}.byteOffset, ${vBuf}.byteLength);
+        const ${vTd} = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+        for (let ${vI} = 0; ${vI} < ${vCc}; ${vI}++) {
+          const ${vTag} = ${vBuf}[${vPos}++];
+          if (${vTag} === 0) ${vCs}[${vI}] = undefined;
+          else if (${vTag} === 1) ${vCs}[${vI}] = null;
+          else if (${vTag} === 2) ${vCs}[${vI}] = false;
+          else if (${vTag} === 3) ${vCs}[${vI}] = true;
+          else if (${vTag} === 4) { ${vCs}[${vI}] = ${vDv}.getFloat64(${vPos}, false); ${vPos} += 8; }
+          else if (${vTag} === 5) {
+            const ${vLen} = ${vU16}();
+            const ${vSlice} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vLen});
+            ${vPos} += ${vLen};
+            ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString(${strUtf8});
+          }
+        }
+        const ${vCl} = ${vU16}();
+        const ${vBc} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vCl});
+        ${vmCacheIdent} = [${vTbl}, ${vCs}, ${vBc}];
       }
-      const ${vCl} = ${vU16}();
-      const ${vBc} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vCl});
+      const ${vMeta} = ${vmCacheIdent}[0][${pTok}];
+      if (!${vMeta}) {
+        throw new Error(${strOp});
+      }
+      const ${vCs} = ${vmCacheIdent}[1];
+      const ${vBc} = ${vmCacheIdent}[2];
+      const ${vNl} = ${vMeta}[1];
       const ${vLoc} = new Array(${vNl});
       for (let ${vI} = 0; ${vI} < ${pArgs}.length && ${vI} < ${vNl}; ${vI}++) ${vLoc}[${vI}] = ${pArgs}[${vI}];
       const ${vSt} = [];
       const ${vTs} = [];
-      let ${vPc} = 0;
+      let ${vPc} = ${vMeta}[0];
       const ${vR16} = () => { const ${vVal} = (${vBc}[${vPc}] << 8) | ${vBc}[${vPc} + 1]; ${vPc} += 2; return ${vVal}; };
+      const ${vEvalBin} = (${vSub}, ${vA}, ${vB}) => { let ${vRes}; switch (${vSub}) { ${shuffledBinCases} } return ${vRes}; };
       while (${vPc} < ${vBc}.length) {
         try {
           const ${vOp} = (${vBc}[${vPc}] ^ ((${enc.opMaskInit} + Math.imul(${vPc}, ${enc.opMaskStride})) & 255)) & 255;
@@ -1368,13 +1733,17 @@ export function runVmBytecodePass(
     };
   }
 
-  const opValues = prng.shuffle(
-    Array.from({ length: LOGICAL_OPCODES.length }, (_, i) => i + 1)
-  );
-  const opMap = {} as Record<OpName, number>;
-  LOGICAL_OPCODES.forEach((name, i) => {
-    opMap[name] = opValues[i];
-  });
+  // Allocate unique opcode bytes across 1..254 for base + super-opcodes + duplicated aliases
+  const bytePool = prng.shuffle(Array.from({ length: 254 }, (_, i) => i + 1));
+  let poolCursor = 0;
+  const opMap = {} as Record<OpName, number[]>;
+  for (const name of LOGICAL_OPCODES) {
+    if (ALIASED_OPCODE_SET.has(name)) {
+      opMap[name] = [bytePool[poolCursor++], bytePool[poolCursor++]];
+    } else {
+      opMap[name] = [bytePool[poolCursor++]];
+    }
+  }
 
   const binOpValues = prng.shuffle(
     Array.from({ length: BIN_OPS.length }, (_, i) => i + 11)
@@ -1400,15 +1769,19 @@ export function runVmBytecodePass(
     opMaskStride: prng.int(3, 61) | 1,
     hdrMask0: prng.int(17, 241),
     hdrMask1: prng.int(17, 241),
+    envMixA: prng.int(19, 121),
+    envMixB: prng.int(3, 13),
+    envMixC: prng.int(5, 19),
+    envMixD: prng.int(17, 113),
     hashInit: (prng.nextUint32() | 1) >>> 0,
     hashPrime: (prng.nextUint32() | 1) >>> 0,
   };
 
   const vmIdent = prng.ident("_$vm");
+  const vmCacheIdent = prng.ident("_$vc");
   const symbols: SymbolEntry[] = [];
   const warnings: string[] = [];
   const fallbackNodes = new WeakSet<t.Node>();
-  let virtualizedFunctions = 0;
 
   const candidates: Array<{ path: NodePath<t.Function>; fnName: string }> = [];
 
@@ -1438,9 +1811,17 @@ export function runVmBytecodePass(
     inlineCriticalModuleConstants(ast, new Set(candidates.map((c) => c.path.node)));
   }
 
+  const compiledItems: Array<{
+    path: NodePath<t.Function>;
+    fnName: string;
+    fnToken: number;
+    compiled: CompiledFunction;
+  }> = [];
+  const usedTokens = new Set<number>();
+
   for (const { path, fnName } of candidates) {
-    const compiler = new FunctionCompiler(enc, fnName);
-    let compiled;
+    const compiler = new FunctionCompiler(enc, prng, fnName);
+    let compiled: CompiledFunction;
     try {
       compiled = compiler.compile(path);
     } catch (err) {
@@ -1452,65 +1833,86 @@ export function runVmBytecodePass(
       throw err;
     }
 
-    const xorInit = prng.int(17, 241);
-    const stride = prng.int(3, 47) | 1;
-    const payloadB64 = serializeAndEncryptPayload(
-      compiled.numLocals,
-      compiled.consts,
-      compiled.bytecode,
-      xorInit,
-      stride,
-      enc
-    );
-
-    const envArray = t.arrayExpression(
-      compiled.envBindings.map((b) => {
-        const getter = t.arrowFunctionExpression([], t.identifier(b.name));
-        if (b.writable) {
-          const valParam = t.identifier(prng.ident("_0x"));
-          const setter = t.arrowFunctionExpression(
-            [valParam],
-            t.assignmentExpression("=", t.identifier(b.name), valParam)
-          );
-          return t.arrayExpression([getter, setter]);
-        }
-        return t.arrayExpression([getter]);
-      })
-    );
-
-    const argIdents: t.Identifier[] = [];
-    const newParams: t.Identifier[] = [];
-    for (let i = 0; i < path.node.params.length; i++) {
-      const pName = prng.ident("_0x");
-      argIdents.push(t.identifier(pName));
-      newParams.push(t.identifier(pName));
+    let fnToken = prng.int(0x1000, 0xfeff);
+    while (usedTokens.has(fnToken)) {
+      fnToken = prng.int(0x1000, 0xfeff);
     }
-    path.node.params = newParams;
+    usedTokens.add(fnToken);
 
-    // Only 3 args: (payloadB64, envArray, argsArray) — xorInit and stride are packed in the encrypted header
-    const callVm = t.callExpression(t.identifier(vmIdent), [
-      t.stringLiteral(payloadB64),
-      envArray,
-      t.arrayExpression(argIdents),
-    ]);
-
-    path.node.body = t.blockStatement([t.returnStatement(callVm)]);
-    virtualizedFunctions++;
-
-    symbols.push({
-      original: fnName,
-      obfuscated: `${vmIdent}#${virtualizedFunctions}`,
-      file: filename,
-      kind: "vm_function",
-      tier: "critical",
-    });
+    compiledItems.push({ path, fnName, fnToken, compiled });
   }
 
-  if (virtualizedFunctions > 0) {
+  if (compiledItems.length > 0) {
+    const xorInit = prng.int(17, 241);
+    const stride = prng.int(3, 47) | 1;
+    const unifiedPayloadB64 = buildAndEncryptUnifiedContainer(
+      compiledItems.map(({ fnToken, compiled }) => ({ fnToken, compiled })),
+      xorInit,
+      stride,
+      enc,
+      prng
+    );
+
+    for (const { path, fnName, fnToken, compiled } of compiledItems) {
+      const envArray = t.arrayExpression(
+        compiled.envBindings.map((b) => {
+          const getter = t.arrowFunctionExpression([], t.identifier(b.name));
+          if (b.writable) {
+            const valParam = t.identifier(prng.ident("_0x"));
+            const setter = t.arrowFunctionExpression(
+              [valParam],
+              t.assignmentExpression("=", t.identifier(b.name), valParam)
+            );
+            return t.arrayExpression([getter, setter]);
+          }
+          return t.arrayExpression([getter]);
+        })
+      );
+
+      const argIdents: t.Identifier[] = [];
+      const newParams: t.Identifier[] = [];
+      for (let i = 0; i < path.node.params.length; i++) {
+        const pName = prng.ident("_0x");
+        argIdents.push(t.identifier(pName));
+        newParams.push(t.identifier(pName));
+      }
+      path.node.params = newParams;
+
+      // Call unified VM dispatcher with opaque numeric fnToken (no per-function payload or key literals)
+      const callVm = t.callExpression(t.identifier(vmIdent), [
+        t.numericLiteral(fnToken),
+        envArray,
+        t.arrayExpression(argIdents),
+      ]);
+
+      path.node.body = t.blockStatement([t.returnStatement(callVm)]);
+
+      symbols.push({
+        original: fnName,
+        obfuscated: `${vmIdent}#${fnToken.toString(16)}`,
+        file: filename,
+        kind: "vm_function",
+        tier: "critical",
+      });
+    }
+
     protectedIds.add(vmIdent);
-    const vmRuntime = buildVmInterpreterAst(vmIdent, enc, prng, protectedIds);
+    protectedIds.add(vmCacheIdent);
+    const vmRuntime = buildVmInterpreterAst(
+      vmIdent,
+      vmCacheIdent,
+      unifiedPayloadB64,
+      enc,
+      prng,
+      protectedIds
+    );
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }
 
-  return { virtualizedFunctions, fallbackNodes, symbols, warnings };
+  return {
+    virtualizedFunctions: compiledItems.length,
+    fallbackNodes,
+    symbols,
+    warnings,
+  };
 }
