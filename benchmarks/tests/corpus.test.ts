@@ -40,6 +40,38 @@ describe("benchmarks Seam 5 (Evaluation Corpus runner)", () => {
     }
   }, 30000);
 
+  it("generates dead-district Evaluation Corpus with zero secret/WASM-magic leaks after webcrack and synchrony", async () => {
+    const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "fogger-dd-bench-")));
+    try {
+      const metrics = await runThreejsBenchmark({
+        game: "dead-district",
+        profile: "v1-default",
+        outputRoot: tmpRoot,
+      });
+
+      expect(metrics.game).toBe("dead-district");
+      expect(metrics.virtualized_functions).toBeGreaterThanOrEqual(4);
+      expect(metrics.encrypted_shaders).toBeGreaterThanOrEqual(2);
+      expect(metrics.obfuscated_game_bytes).toBeGreaterThan(metrics.baseline_game_bytes);
+
+      const runDir = path.join(tmpRoot, "dead-district", "v1-default");
+      expect(fs.existsSync(path.join(runDir, "metrics.json"))).toBe(true);
+      expect(fs.existsSync(path.join(runDir, "obfuscated/game.js"))).toBe(true);
+      expect(fs.existsSync(path.join(runDir, "deobfuscated/webcrack/game.js"))).toBe(true);
+      expect(fs.existsSync(path.join(runDir, "deobfuscated/synchrony/game.js"))).toBe(true);
+      expect(fs.existsSync(path.join(runDir, "challenges.md"))).toBe(true);
+
+      const obfFiles = fs.readdirSync(path.join(runDir, "obfuscated"));
+      expect(obfFiles.some((f) => f.includes("vendor"))).toBe(false);
+
+      for (const check of metrics.deobfuscation_checks) {
+        expect(check.leaked_markers, `leaks found in ${check.tool}`).toEqual([]);
+      }
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  }, 30000);
+
   it("runs Acoda-style adversarial tuner to find a zero-leak Pareto-optimal [tuning] within chunk budget", async () => {
     const report = await runAdversarialTuner({
       maxChunkBytes: 105_000,

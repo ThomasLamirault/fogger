@@ -1,0 +1,30 @@
+{
+  "game": "dead-district",
+  "profile": "v1-default",
+  "build_seed": "44656164446973747269637432303236",
+  "baseline_game_bytes": 20886,
+  "obfuscated_game_bytes": 145876,
+  "size_ratio": 6.98,
+  "baseline_build_ms": 410,
+  "obfuscated_build_ms": 1325,
+  "virtualized_functions": 6,
+  "encrypted_strings": 65,
+  "encrypted_shaders": 2,
+  "deobfuscation_checks": [
+    {
+      "tool": "obfuscated",
+      "leaked_markers": [],
+      "output_bytes": 145876
+    },
+    {
+      "tool": "webcrack",
+      "leaked_markers": [],
+      "output_bytes": 147052
+    },
+    {
+      "tool": "synchrony",
+      "leaked_markers": [],
+      "output_bytes": 174817
+    }
+  ]
+}

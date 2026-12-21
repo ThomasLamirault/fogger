@@ -1,0 +1,39 @@
+language = "js"
+default_tier = "standard"
+seed = "44656164446973747269637432303236"
+exclude = ["node_modules/**", "dist/**", "tests/**"]
+
+[js]
+vm_fallback = "error"
+vm_backend = "wasm"
+mangle_properties = [
+  "leaderboardSeal",
+  "weaponIndex",
+  "magAmmo",
+  "reloadTimer",
+  "fireCooldown",
+  "waveTimer",
+  "spawnTimer",
+  "headshots",
+  "zombies",
+  "drops",
+  "buildings",
+  "comboTimer",
+  "updateScene",
+]
+
+[[tiers]]
+pattern = "src/render/**"
+tier = "hot"
+
+[[tiers]]
+pattern = "src/gameplay/**"
+tier = "standard"
+
+[[tiers]]
+pattern = "src/shaders/**"
+tier = "critical"
+
+[[tiers]]
+pattern = "src/anticheat/**"
+tier = "critical"

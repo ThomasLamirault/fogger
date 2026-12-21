@@ -8,7 +8,8 @@ import { chromium } from "playwright";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
-const GAME_ROOT = path.join(REPO_ROOT, "examples/games/threejs/orbital-dodge");
+
+export type BenchGameId = "orbital-dodge" | "dead-district";
 
 export interface FrameBenchResult {
   avgFrameMs: number;
@@ -51,12 +52,19 @@ function serveDir(dir: string): Promise<{ url: string; close: () => Promise<void
   });
 }
 
-export async function measureBuild(distDir: string, frames = 120): Promise<FrameBenchResult> {
+export async function measureBuild(
+  distDir: string,
+  frames = 120,
+  game: BenchGameId = "orbital-dodge"
+): Promise<FrameBenchResult> {
   const srv = await serveDir(distDir);
   const browser = await chromium.launch({
     headless: true,
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl"],
   });
+
+  const handleKey =
+    game === "dead-district" ? "__DEAD_DISTRICT_BENCH__" : "__ORBITAL_BENCH__";
 
   try {
     const page = await browser.newPage();
@@ -68,19 +76,40 @@ export async function measureBuild(distDir: string, frames = 120): Promise<Frame
 
     await page.goto(srv.url, { waitUntil: "networkidle" });
     await page.waitForFunction(
-      () => Boolean((window as unknown as Record<string, { ready?: boolean }>).__ORBITAL_BENCH__?.ready),
+      (key: string) =>
+        Boolean((window as unknown as Record<string, { ready?: boolean }>)[key]?.ready),
+      handleKey,
       { timeout: 10000 }
     );
 
-    const res = await page.evaluate((n: number) => {
-      const handle = (
-        window as unknown as Record<
-          string,
-          { runFrames: (c: number) => { avgFrameMs: number; score: number; signature: string; token: string } }
-        >
-      ).__ORBITAL_BENCH__;
-      return handle.runFrames(n);
-    }, frames);
+    const res = await page.evaluate(
+      ({ n, key }: { n: number; key: string }) => {
+        const handle = (
+          window as unknown as Record<
+            string,
+            {
+              runFrames: (c: number) => {
+                avgFrameMs: number;
+                score: number;
+                signature?: string;
+                token?: string;
+                seal?: string;
+                kills?: number;
+                wave?: number;
+              };
+            }
+          >
+        )[key];
+        const out = handle.runFrames(n);
+        return {
+          avgFrameMs: out.avgFrameMs,
+          score: out.score,
+          signature: out.signature ?? out.seal ?? "",
+          token: out.token ?? `K${out.kills ?? 0}-W${out.wave ?? 1}`,
+        };
+      },
+      { n: frames, key: handleKey }
+    );
 
     return { ...res, consoleErrors };
   } finally {
@@ -90,26 +119,33 @@ export async function measureBuild(distDir: string, frames = 120): Promise<Frame
 }
 
 async function main(): Promise<void> {
+  const argv = process.argv.slice(2);
+  const idx = argv.indexOf("--game");
+  const game: BenchGameId =
+    idx !== -1 && argv[idx + 1] === "dead-district" ? "dead-district" : "orbital-dodge";
+  const gameRoot = path.join(REPO_ROOT, "examples/games/threejs", game);
+
   const viteBin = path.join(REPO_ROOT, "node_modules/vite/bin/vite.js");
-  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), "fogger-fps-base-"));
-  const tmpObf = fs.mkdtempSync(path.join(os.tmpdir(), "fogger-fps-obf-"));
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), `fogger-fps-${game}-base-`));
+  const tmpObf = fs.mkdtempSync(path.join(os.tmpdir(), `fogger-fps-${game}-obf-`));
 
   try {
     execFileSync(process.execPath, [viteBin, "build"], {
-      cwd: GAME_ROOT,
+      cwd: gameRoot,
       env: { ...process.env, FOGGER_ENABLE: "0", FOGGER_OUT_DIR: tmpBase },
       stdio: "pipe",
     });
     execFileSync(process.execPath, [viteBin, "build"], {
-      cwd: GAME_ROOT,
+      cwd: gameRoot,
       env: { ...process.env, FOGGER_ENABLE: "1", FOGGER_OUT_DIR: tmpObf },
       stdio: "pipe",
     });
 
-    const base = await measureBuild(tmpBase, 120);
-    const obf = await measureBuild(tmpObf, 120);
+    const base = await measureBuild(tmpBase, 120, game);
+    const obf = await measureBuild(tmpObf, 120, game);
 
     const summary = {
+      game,
       baseline: base,
       obfuscated: obf,
       deltaFrameMs: Number((obf.avgFrameMs - base.avgFrameMs).toFixed(3)),

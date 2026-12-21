@@ -8,7 +8,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "bench:threejs": "tsc -p tsconfig.json && node dist/run-threejs-bench.js",
+    "bench:dead-district": "tsc -p tsconfig.json && node dist/run-threejs-bench.js --game dead-district",
+    "bench:all": "tsc -p tsconfig.json && node dist/run-threejs-bench.js --all",
     "bench:fps": "tsc -p tsconfig.json && node dist/bench-fps.js",
+    "bench:fps:dead-district": "tsc -p tsconfig.json && node dist/bench-fps.js --game dead-district",
     "tune:threejs": "tsc -p tsconfig.json && node dist/tune-adversarial.js"
   },
   "dependencies": {

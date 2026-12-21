@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dead District — Fogger Three.js 3D Zombie FPS</title>
+    <style>
+      * { box-sizing: border-box; user-select: none; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #070910;
+        color: #f1f5f9;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      #hud-top {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+        z-index: 10;
+      }
+      .panel {
+        background: rgba(9, 13, 24, 0.78);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 8px;
+        padding: 10px 14px;
+        backdrop-filter: blur(4px);
+      }
+      #score-box { font-size: 14px; line-height: 1.5; }
+      #score-val { font-size: 22px; font-weight: 700; color: #38bdf8; }
+      #wave-val { color: #f59e0b; font-weight: 700; }
+      #seal-val { font-size: 11px; color: #94a3b8; }
+
+      #hud-bottom {
+        position: fixed;
+        bottom: 18px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #hp-bar-wrap {
+        width: 220px;
+        height: 12px;
+        background: #1e293b;
+        border-radius: 6px;
+        overflow: hidden;
+        margin-top: 6px;
+      }
+      #hp-bar {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, #ef4444, #22c55e);
+        transition: width 0.1s linear;
+      }
+      #weapon-box { text-align: right; min-width: 240px; }
+      #weapon-name { font-size: 15px; font-weight: 700; color: #f8fafc; }
+      #ammo-val { font-size: 26px; font-weight: 700; color: #fde047; }
+      #ammo-inf { font-size: 14px; color: #94a3b8; }
+      #reload-bar-wrap {
+        width: 100%;
+        height: 6px;
+        background: #1e293b;
+        border-radius: 4px;
+        margin-top: 6px;
+        overflow: hidden;
+        opacity: 0;
+      }
+      #reload-bar { height: 100%; width: 0%; background: #38bdf8; }
+      #weapon-slots { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+
+      #crosshair {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 22px;
+        height: 22px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 9;
+      }
+      #crosshair::before, #crosshair::after {
+        content: "";
+        position: absolute;
+        background: rgba(248, 250, 252, 0.9);
+      }
+      #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+      #crosshair::after { top: 10px; left: 2px; height: 2px; width: 18px; }
+      #crosshair.hit::before, #crosshair.hit::after { background: #f43f5e; }
+
+      #damage-flash {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(circle, transparent 45%, rgba(220, 38, 38, 0.55) 100%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.12s ease-out;
+        z-index: 8;
+      }
+      #banner {
+        position: fixed;
+        top: 86px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.2);
+        border: 1px solid #f59e0b;
+        color: #fef3c7;
+        font-size: 14px;
+        font-weight: 700;
+        opacity: 0;
+        transition: opacity 0.25s;
+        pointer-events: none;
+        z-index: 12;
+      }
+      #overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(5, 8, 18, 0.84);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        z-index: 20;
+        text-align: center;
+        padding: 24px;
+      }
+      #overlay.hidden { display: none; }
+      #overlay h1 { margin: 0; font-size: 36px; letter-spacing: 2px; color: #f8fafc; }
+      #overlay p { margin: 0; max-width: 520px; color: #cbd5e1; line-height: 1.5; font-size: 13px; }
+      #play-btn {
+        margin-top: 8px;
+        padding: 12px 28px;
+        font-size: 15px;
+        font-weight: 700;
+        font-family: inherit;
+        color: #070910;
+        background: #38bdf8;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      #play-btn:hover { background: #7dd3fc; }
+    </style>
+  </head>
+  <body>
+    <div id="damage-flash"></div>
+    <div id="crosshair"></div>
+    <div id="banner">VAGUE 2 — +ZOMBIES !</div>
+
+    <div id="hud-top">
+      <div class="panel" id="score-box">
+        <div>SCORE <span id="score-val">0</span> <span id="combo-val"></span></div>
+        <div>KILLS <span id="kills-val">0</span> · HS <span id="hs-val">0</span> · ZOMBIES <span id="alive-val">0</span></div>
+        <div id="seal-val">SEAL —</div>
+      </div>
+      <div class="panel" style="text-align:right">
+        <div>VAGUE <span id="wave-val">1</span></div>
+        <div>PROCHAINE VAGUE <span id="wave-cd">15.0s</span></div>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div class="panel">
+        <div>SANTÉ <span id="hp-val">100</span>/100</div>
+        <div id="hp-bar-wrap"><div id="hp-bar"></div></div>
+      </div>
+      <div class="panel" id="weapon-box">
+        <div id="weapon-name">M9 SIDEARM</div>
+        <div><span id="ammo-val">12</span> <span id="ammo-inf">/ ∞</span></div>
+        <div id="reload-bar-wrap"><div id="reload-bar"></div></div>
+        <div id="weapon-slots">[1] M9 · [R] Recharger</div>
+      </div>
+    </div>
+
+    <div id="overlay">
+      <h1>DEAD DISTRICT</h1>
+      <p id="overlay-msg">
+        FPS 3D Three.js — Élimine les zombies dans la ville et maximise ton score.<br/>
+        Toutes les <strong>15s</strong> la horde grossit. Les zombies droppent de nouvelles armes au sol.<br/>
+        Munitions illimitées : recharge simplement quand ton chargeur est vide !
+      </p>
+      <p style="color:#94a3b8">
+        <strong>ZQSD / WASD</strong> Bouger · <strong>Souris</strong> Viser · <strong>Clic gauche</strong> Tirer · <strong>R</strong> Recharger · <strong>1-5</strong> Armes
+      </p>
+      <button id="play-btn">JOUER (CLIQUER POUR VISER)</button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

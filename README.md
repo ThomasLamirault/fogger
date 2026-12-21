@@ -113,7 +113,11 @@ Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff
 
 ## Resistance Report (Alpha Evaluation Data)
 
-Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./examples/games/threejs/orbital-dodge) (600-instance `InstancedMesh` hot loop, custom GLSL `ShaderMaterial`, 3 `critical` anti-cheat targets). Full artifacts live in [`data/games/threejs/orbital-dodge/v1-default/`](./data/games/threejs/orbital-dodge/v1-default/).
+Benchmarked on **two Three.js testbeds**:
+1. [`examples/games/threejs/orbital-dodge`](./examples/games/threejs/orbital-dodge) — arcade space dodger (600-instance `InstancedMesh` hot loop, custom GLSL `ShaderMaterial`, 3 `critical` anti-cheat targets).
+2. [`examples/games/threejs/dead-district`](./examples/games/threejs/dead-district) — 3D zombie city FPS (urban AABB skyline, 15s escalating waves, 5 droppable weapons with infinite-reserve magazine reloads, custom GLSL drop beacons, 4 `critical` WASM+VM anti-cheat targets).
+
+Full corpus artifacts live in [`data/games/threejs/`](./data/games/threejs/).
 
 <p align="center">
   <img src="./docs/assets/chart-perf-vs-protection.svg" alt="60 FPS frame budget impact (+0.031 ms with sync WebAssembly) vs static secret leak reduction from Baseline to Fogger v5" width="100%" />
@@ -144,7 +148,17 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 | Clean-Room AI Evaluator (Round 2) | Assisted Reverse-Engineering (blind static) | — | **0 secrets / 0 formulas / 0 GLSL lines recovered** across C1–C4 | Secrets Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
 | **Adversarial Tuner Winner** (`--max-bytes 110000`) | Acoda-style Pareto optimization (`[tuning]`) | `94 351 B` chunk (`29.13 MB` REA) | **`9 650` REA unknowns** (`9.66x`, **`932x`** agent budget), **`+0.003 ms/frame`** WebGL delta, **0** leaks | Verified ([`tuning-report.json`](./data/games/threejs/orbital-dodge/v1-default/tuning-report.json)) |
 
-> **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).
+### Second Testbed — `dead-district` (3D Zombie City FPS, Seed `44656164446973747269637432303236`)
+
+| Metric / Attack Class | Baseline | Fogger (`wasm` + `egg` MBA) | Result |
+| :--- | ---: | ---: | :--- |
+| Game chunk size (`vendor-three` excluded) | `20 886 B` | `145 876 B` (`6.98x`) | 2 sync `.wasm` modules (`2.12 KB` + `1.40 KB`), `325` non-linear `Math.imul` MBA sites |
+| Protected `critical` functions / shaders | `0` / `0` | `6` / `2` | `3` direct obfuscated `.wasm` (`calculateBulletDamage`, `computeKillPoints`, `rollWeaponDrop`) + `3` WASM-VM (`computeLeaderboardSeal` + GLSL beacons) |
+| WebGL avg frame time (120 frames, Chromium) | `0.566 ms` | `0.548 ms` (`-0.018 ms`) | `functionalMatch: true` (`score = 172`, `DD_CITY_SEAL-00006e96`), `0` WebGL errors |
+| `webcrack` / `synchrony` (28 markers incl. `AGFzbQ`) | `28 / 28` | **`0 / 28` leaks** | Blocked (`147 052 B` / `174 817 B`, `shifted = 0 arrays = 0`) |
+| [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | `11.79 MB` (`4 742` unk) | **`34.64 MB` (`10 982` unk, `26 327` AST)** | **`1 109x`** REA's 32 KB agent budget + WASM opaque ([`rea-report.md`](./data/games/threejs/dead-district/v1-default/rea-report.md)) |
+
+> **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run both corpora with `npm run bench:all --workspace=benchmarks` and the Playwright WebGL/FPS checks with `npm run bench:fps --workspace=benchmarks` / `npm run bench:fps:dead-district --workspace=benchmarks` (after `npx playwright install chromium`).
 
 ---
 

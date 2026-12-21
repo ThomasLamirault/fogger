@@ -78,12 +78,13 @@ const OP_F64_DIV = 0xa3;
 const OP_F64_MIN = 0xa4;
 const OP_F64_MAX = 0xa5;
 
+const OP_I32_WRAP_I64 = 0xa7;
 const OP_I64_EXTEND_I32_U = 0xad;
 const OP_F64_CONVERT_I32_S = 0xb7;
 const OP_F64_CONVERT_I32_U = 0xb8;
 const OP_F64_REINTERPRET_I64 = 0xbf;
 const OP_TRUNC_SAT_PREFIX = 0xfc;
-const OP_I32_TRUNC_SAT_F64_S = 0x00;
+const OP_I64_TRUNC_SAT_F64_S = 0x06;
 
 const MASK64 = 0xffffffffffffffffn;
 
@@ -254,9 +255,10 @@ export function tryCompileDirectWasmFunction(
   collectLocals(fn.body);
   if (!supported) return null;
 
-  // Reserve one scratch f64 local for short-circuit logical ops & truthiness checks
+  // Reserve two scratch f64 locals for short-circuit logical ops, truthiness, and modulo (%)
   const tmpSlot = locals.size;
-  const extraF64Locals = locals.size - paramCount + 1;
+  const tmpSlot2 = locals.size + 1;
+  const extraF64Locals = locals.size - paramCount + 2;
 
   const out: number[] = [];
 
@@ -289,7 +291,8 @@ export function tryCompileDirectWasmFunction(
   );
 
   const emitToI32 = (): void => {
-    out.push(OP_TRUNC_SAT_PREFIX, OP_I32_TRUNC_SAT_F64_S);
+    // Exact JS ToInt32 semantics (mod 2^32) for all 53-bit safe integers via i64 -> wrap
+    out.push(OP_TRUNC_SAT_PREFIX, OP_I64_TRUNC_SAT_F64_S, OP_I32_WRAP_I64);
   };
 
   const compileBool = (expr: t.Expression): boolean => {
@@ -412,6 +415,29 @@ export function tryCompileDirectWasmFunction(
       if (f64Op !== null) {
         if (!compileF64(expr.left) || !compileF64(expr.right)) return false;
         out.push(f64Op);
+        return true;
+      }
+      if (expr.operator === "%") {
+        // Exact JS IEEE-754 remainder: a - trunc(a / b) * b
+        if (!compileF64(expr.left)) return false;
+        out.push(OP_LOCAL_SET, ...encodeU32(tmpSlot));
+        if (!compileF64(expr.right)) return false;
+        out.push(
+          OP_LOCAL_SET,
+          ...encodeU32(tmpSlot2),
+          OP_LOCAL_GET,
+          ...encodeU32(tmpSlot),
+          OP_LOCAL_GET,
+          ...encodeU32(tmpSlot),
+          OP_LOCAL_GET,
+          ...encodeU32(tmpSlot2),
+          OP_F64_DIV,
+          OP_F64_TRUNC,
+          OP_LOCAL_GET,
+          ...encodeU32(tmpSlot2),
+          OP_F64_MUL,
+          OP_F64_SUB
+        );
         return true;
       }
       const cmpOp =
