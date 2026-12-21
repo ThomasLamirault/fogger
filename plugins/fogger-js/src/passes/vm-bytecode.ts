@@ -8,11 +8,18 @@ import { type SeededPrng } from "../prng.js";
 import { runMbaConstantsPass } from "./mba-constants.js";
 import { runOpaquePredicatesPass } from "./opaque-predicates.js";
 import {
+  buildObfuscatedWasmModule,
+  deriveWasmKey64,
+  tryCompileDirectWasmFunction,
+  type CompiledWasmFunction,
+} from "./wasm-emitter.js";
+import {
   DEFAULT_PASS_TUNING,
   type MbaTemplate,
   type PassTuning,
   type SymbolEntry,
   type Tier,
+  type VmBackend,
   type VmFallback,
 } from "../types.js";
 
@@ -1220,14 +1227,14 @@ interface MergedFnEntry {
  * - Randomized function dispatch table (fnToken -> entryPc, numLocals)
  * - 32-bit Seeded Integrity Hash + CBC-feedback stream cipher + environment-bound 2-byte header
  */
-function buildAndEncryptUnifiedContainer(
+function buildAndEncryptUnifiedContainerBytes(
   items: Array<{ fnToken: number; compiled: CompiledFunction }>,
   xorInit: number,
   stride: number,
   enc: VmEncodingConfig,
   prng: SeededPrng,
   vmPaddingMax: number
-): string {
+): Uint8Array {
   // 1. Deduplicate and shuffle the shared constant pool across all merged functions
   const uniqueConsts: ConstValue[] = [];
   for (const { compiled } of items) {
@@ -1356,7 +1363,22 @@ function buildAndEncryptUnifiedContainer(
     state = (Math.imul(state ^ pByte, stride) + (i & 31) + 1) & 0xff;
   }
 
-  return Buffer.from(encrypted).toString("base64");
+  return encrypted;
+}
+
+interface WasmRuntimeOptions {
+  wasmInitIdent: string;
+  wasmCacheIdent: string;
+  maskedWasmB64: string;
+  outerMaskInit: number;
+  outerMaskStride: number;
+  outerHashInit: number;
+  outerHashPrime: number;
+  memExport: string;
+  unlockExport: string;
+  unmaskExport: string;
+  plainLen: number;
+  hasVmFunctions: boolean;
 }
 
 function buildVmInterpreterAst(
@@ -1367,7 +1389,8 @@ function buildVmInterpreterAst(
   prng: SeededPrng,
   outerProtectedIds: Set<string>,
   mbaTemplates: readonly MbaTemplate[],
-  tuning: PassTuning
+  tuning: PassTuning,
+  wasmOpts: WasmRuntimeOptions | null
 ): t.Statement[] {
   // Randomize every interpreter-internal variable name so no static VM signature exists
   const pTok = prng.ident("_0x");
@@ -1605,7 +1628,134 @@ function buildVmInterpreterAst(
   const hInitMasked = (enc.hashInit ^ hMask) >>> 0;
   const hPrimeMasked = (enc.hashPrime ^ hMask) >>> 0;
 
-  const code = `
+  let code: string;
+
+  if (wasmOpts) {
+    const vWBuf = prng.ident("_0x");
+    const vInst = prng.ident("_0x");
+    const vUnmask = prng.ident("_0x");
+    const outerHMask = (prng.nextUint32() | 1) >>> 0;
+    const outerHInitMasked = (wasmOpts.outerHashInit ^ outerHMask) >>> 0;
+    const outerHPrimeMasked = (wasmOpts.outerHashPrime ^ outerHMask) >>> 0;
+
+    const wasmBootstrap = `
+      var ${wasmOpts.wasmCacheIdent};
+      function ${wasmOpts.wasmInitIdent}() {
+        if (${wasmOpts.wasmCacheIdent}) return ${wasmOpts.wasmCacheIdent};
+        const ${vPl} = ${JSON.stringify(wasmOpts.maskedWasmB64)};
+        let ${vRaw};
+        if (typeof Buffer !== "undefined") {
+          ${vRaw} = Buffer.from(${vPl}, ${strB64});
+        } else {
+          const ${vBin} = atob(${vPl});
+          ${vRaw} = new Uint8Array(${vBin}.length);
+          for (let ${vI} = 0; ${vI} < ${vBin}.length; ${vI}++) ${vRaw}[${vI}] = ${vBin}.charCodeAt(${vI});
+        }
+        const ${vEnvMix} = (((typeof Object.freeze === "function" ? ${enc.envMixA} : 0) ^ (Math.imul(${enc.envMixB}, ${enc.envMixC}) & 255) ^ (Array.prototype.push.length << 4) ^ (typeof Uint8Array === "function" ? ${enc.envMixD} : 0)) & 255);
+        const ${vExp} = (((${vRaw}[0] << 24) | (${vRaw}[1] << 16) | (${vRaw}[2] << 8) | ${vRaw}[3]) >>> 0);
+        const ${vWBuf} = new Uint8Array(${vRaw}.length - 4);
+        for (let ${vI} = 0; ${vI} < ${vWBuf}.length; ${vI}++) {
+          ${vWBuf}[${vI}] = (${vRaw}[${vI} + 4] ^ ((${wasmOpts.outerMaskInit} + Math.imul(${vI}, ${wasmOpts.outerMaskStride})) ^ ${vEnvMix})) & 255;
+        }
+        let ${vHash} = (${outerHInitMasked} ^ ${outerHMask}) >>> 0;
+        const ${vN} = (${outerHPrimeMasked} ^ ${outerHMask}) >>> 0;
+        for (let ${vI} = 0; ${vI} < ${vWBuf}.length; ${vI}++) {
+          ${vHash} ^= ${vWBuf}[${vI}];
+          ${vHash} = Math.imul(${vHash}, ${vN});
+        }
+        if ((${vHash} >>> 0) !== ${vExp}) {
+          throw new Error(${strChk});
+        }
+        const ${vInst} = new WebAssembly.Instance(new WebAssembly.Module(${vWBuf})).exports;
+        if (!${vInst}.${wasmOpts.unlockExport}(${vEnvMix})) {
+          throw new Error(${strChk});
+        }
+        ${wasmOpts.wasmCacheIdent} = ${vInst};
+        return ${vInst};
+      }
+    `;
+
+    const vmDispatch = wasmOpts.hasVmFunctions
+      ? `
+      var ${vmCacheIdent};
+      function ${vmIdent}(${pTok}, ${pEnv}, ${pArgs}) {
+        if (!${vmCacheIdent}) {
+          const ${vInst} = ${wasmOpts.wasmInitIdent}();
+          const ${vBuf} = new Uint8Array(${vInst}.${wasmOpts.memExport}.buffer, 0, ${wasmOpts.plainLen});
+          let ${vPos} = 4;
+          const ${vU16} = () => { const ${vVal} = (${vBuf}[${vPos}] << 8) | ${vBuf}[${vPos} + 1]; ${vPos} += 2; return ${vVal}; };
+          const ${vFc} = ${vU16}();
+          const ${vTbl} = Object.create(null);
+          for (let ${vI} = 0; ${vI} < ${vFc}; ${vI}++) {
+            const ${vFt} = ${vU16}();
+            const ${vEp} = ${vU16}();
+            const ${vNl} = ${vU16}();
+            ${vTbl}[${vFt}] = [${vEp}, ${vNl}];
+          }
+          const ${vCc} = ${vU16}();
+          const ${vCs} = new Array(${vCc});
+          const ${vDv} = new DataView(${vBuf}.buffer, ${vBuf}.byteOffset, ${vBuf}.byteLength);
+          const ${vTd} = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+          for (let ${vI} = 0; ${vI} < ${vCc}; ${vI}++) {
+            const ${vTag} = ${vBuf}[${vPos}++];
+            if (${vTag} === 0) ${vCs}[${vI}] = undefined;
+            else if (${vTag} === 1) ${vCs}[${vI}] = null;
+            else if (${vTag} === 2) ${vCs}[${vI}] = false;
+            else if (${vTag} === 3) ${vCs}[${vI}] = true;
+            else if (${vTag} === 4) { ${vCs}[${vI}] = ${vDv}.getFloat64(${vPos}, false); ${vPos} += 8; }
+            else if (${vTag} === 5) {
+              const ${vLen} = ${vU16}();
+              const ${vSlice} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vLen});
+              ${vPos} += ${vLen};
+              ${vCs}[${vI}] = ${vTd} ? ${vTd}.decode(${vSlice}) : Buffer.from(${vSlice}).toString(${strUtf8});
+            }
+          }
+          const ${vCl} = ${vU16}();
+          const ${vBc} = ${vBuf}.subarray(${vPos}, ${vPos} + ${vCl});
+          ${vmCacheIdent} = [${vTbl}, ${vCs}, ${vBc}, ${vInst}.${wasmOpts.unmaskExport}];
+        }
+        const ${vMeta} = ${vmCacheIdent}[0][${pTok}];
+        if (!${vMeta}) {
+          throw new Error(${strOp});
+        }
+        const ${vCs} = ${vmCacheIdent}[1];
+        const ${vBc} = ${vmCacheIdent}[2];
+        const ${vUnmask} = ${vmCacheIdent}[3];
+        const ${vNl} = ${vMeta}[1];
+        const ${vLoc} = new Array(${vNl});
+        for (let ${vI} = 0; ${vI} < ${pArgs}.length && ${vI} < ${vNl}; ${vI}++) ${vLoc}[${vI}] = ${pArgs}[${vI}];
+        const ${vSt} = [];
+        const ${vTs} = [];
+        let ${vPc} = ${vMeta}[0];
+        const ${vR16} = () => { const ${vVal} = (${vBc}[${vPc}] << 8) | ${vBc}[${vPc} + 1]; ${vPc} += 2; return ${vVal}; };
+        const ${vEvalBin} = (${vSub}, ${vA}, ${vB}) => { let ${vRes}; switch (${vSub}) { ${shuffledBinCases} } return ${vRes}; };
+        while (${vPc} < ${vBc}.length) {
+          try {
+            const ${vOp} = ${vUnmask}(${vBc}[${vPc}], ${vPc});
+            ${vPc}++;
+            switch (${vOp}) {
+              ${shuffledCases}
+              default: throw new Error(${strOp});
+            }
+          } catch (${vErr}) {
+            if (${vTs}.length > 0) {
+              const ${vHnd} = ${vTs}.pop();
+              ${vSt}.length = ${vHnd}[1];
+              ${vSt}.push(${vErr});
+              ${vPc} = ${vHnd}[0];
+            } else {
+              throw ${vErr};
+            }
+          }
+        }
+        return undefined;
+      }
+      `
+      : "";
+
+    code = wasmBootstrap + vmDispatch;
+  } else {
+    code = `
     var ${vmCacheIdent};
     function ${vmIdent}(${pTok}, ${pEnv}, ${pArgs}) {
       if (!${vmCacheIdent}) {
@@ -1706,6 +1856,7 @@ function buildVmInterpreterAst(
       return undefined;
     }
   `;
+  }
 
   // Self-obfuscate the VM interpreter itself with polymorphic MBA constants + opaque predicates
   const vmAst = parse(code, { sourceType: "module" });
@@ -1735,7 +1886,8 @@ export function runVmBytecodePass(
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>,
   mbaTemplates: readonly MbaTemplate[] = [],
-  tuning: PassTuning = DEFAULT_PASS_TUNING
+  tuning: PassTuning = DEFAULT_PASS_TUNING,
+  vmBackend: VmBackend = "wasm"
 ): VmPassResult {
   if (targetTiers.size === 0) {
     return {
@@ -1824,6 +1976,32 @@ export function runVmBytecodePass(
     inlineCriticalModuleConstants(ast, new Set(candidates.map((c) => c.path.node)));
   }
 
+  const envMixValue = computeEnvMix(enc);
+  const keyMul64 =
+    ((BigInt(prng.nextUint32()) << 32n) | BigInt(prng.nextUint32())) | 1n;
+  const keyXor64 =
+    (BigInt(prng.nextUint32()) << 32n) | BigInt(prng.nextUint32());
+  const wasmKey64 = deriveWasmKey64(envMixValue, keyMul64, keyXor64);
+
+  const directWasmItems: Array<{
+    path: NodePath<t.Function>;
+    fnName: string;
+    compiledWasm: CompiledWasmFunction;
+  }> = [];
+  const usedWasmExports = new Set<string>();
+  const allocWasmExport = (): string => {
+    const alpha = "abcdefghijklmnopqrstuvwxyz";
+    while (true) {
+      const name =
+        alpha[prng.int(0, alpha.length - 1)] +
+        alpha[prng.int(0, alpha.length - 1)];
+      if (!usedWasmExports.has(name)) {
+        usedWasmExports.add(name);
+        return name;
+      }
+    }
+  };
+
   const compiledItems: Array<{
     path: NodePath<t.Function>;
     fnName: string;
@@ -1833,6 +2011,17 @@ export function runVmBytecodePass(
   const usedTokens = new Set<number>();
 
   for (const { path, fnName } of candidates) {
+    // When vm_backend === "wasm", try direct compilation to obfuscated WebAssembly first
+    // for pure-numeric critical functions (zero JS VM overhead + masked i64->f64 constants).
+    if (vmBackend === "wasm") {
+      const expName = allocWasmExport();
+      const direct = tryCompileDirectWasmFunction(path, expName, wasmKey64, prng);
+      if (direct) {
+        directWasmItems.push({ path, fnName, compiledWasm: direct });
+        continue;
+      }
+    }
+
     const compiler = new FunctionCompiler(enc, prng, fnName);
     let compiled: CompiledFunction;
     try {
@@ -1855,10 +2044,12 @@ export function runVmBytecodePass(
     compiledItems.push({ path, fnName, fnToken, compiled });
   }
 
-  if (compiledItems.length > 0) {
+  let totalProtected = 0;
+
+  if (compiledItems.length > 0 || directWasmItems.length > 0) {
     const xorInit = prng.int(17, 241);
     const stride = prng.int(3, 47) | 1;
-    const unifiedPayloadB64 = buildAndEncryptUnifiedContainer(
+    const encryptedContainerBytes = buildAndEncryptUnifiedContainerBytes(
       compiledItems.map(({ fnToken, compiled }) => ({ fnToken, compiled })),
       xorInit,
       stride,
@@ -1867,6 +2058,113 @@ export function runVmBytecodePass(
       tuning.vm_padding_max
     );
 
+    let useWasm = false;
+    let wasmOpts: WasmRuntimeOptions | null = null;
+    const wasmInitIdent = prng.ident("_$wi");
+    const wasmCacheIdent = prng.ident("_$wc");
+
+    if (vmBackend === "wasm") {
+      const builtWasm = buildObfuscatedWasmModule(
+        {
+          encryptedContainer: encryptedContainerBytes,
+          envMixValue,
+          hdrMask0: enc.hdrMask0,
+          hdrMask1: enc.hdrMask1,
+          hashInit: enc.hashInit,
+          hashPrime: enc.hashPrime,
+          opMaskInit: enc.opMaskInit,
+          opMaskStride: enc.opMaskStride,
+          keyMul64,
+          keyXor64,
+        },
+        directWasmItems.map((d) => d.compiledWasm),
+        prng
+      );
+
+      // Stay strictly below Chromium's 4096-byte synchronous main-thread WebAssembly.Module limit
+      if (builtWasm.wasmBytes.length <= 3800) {
+        const outerMaskInit = prng.int(17, 241);
+        const outerMaskStride = prng.int(3, 61) | 1;
+        const outerHashInit = (prng.nextUint32() | 1) >>> 0;
+        const outerHashPrime = (prng.nextUint32() | 1) >>> 0;
+        const outerHash = computeSeededHash(builtWasm.wasmBytes, outerHashInit, outerHashPrime);
+
+        const framed = new Uint8Array(4 + builtWasm.wasmBytes.length);
+        framed[0] = (outerHash >>> 24) & 0xff;
+        framed[1] = (outerHash >>> 16) & 0xff;
+        framed[2] = (outerHash >>> 8) & 0xff;
+        framed[3] = outerHash & 0xff;
+        for (let i = 0; i < builtWasm.wasmBytes.length; i++) {
+          framed[4 + i] =
+            (builtWasm.wasmBytes[i] ^
+              ((outerMaskInit + Math.imul(i, outerMaskStride)) ^ envMixValue)) &
+            0xff;
+        }
+
+        useWasm = true;
+        wasmOpts = {
+          wasmInitIdent,
+          wasmCacheIdent,
+          maskedWasmB64: Buffer.from(framed).toString("base64"),
+          outerMaskInit,
+          outerMaskStride,
+          outerHashInit,
+          outerHashPrime,
+          memExport: builtWasm.memExport,
+          unlockExport: builtWasm.unlockExport,
+          unmaskExport: builtWasm.unmaskExport,
+          plainLen: encryptedContainerBytes.length - 2,
+          hasVmFunctions: compiledItems.length > 0,
+        };
+      } else {
+        // Oversized WASM module (> 3.8 KB): transparently recompile direct items into pure-JS VM
+        for (const item of directWasmItems) {
+          const compiler = new FunctionCompiler(enc, prng, item.fnName);
+          const compiled = compiler.compile(item.path);
+          let fnToken = prng.int(0x1000, 0xfeff);
+          while (usedTokens.has(fnToken)) {
+            fnToken = prng.int(0x1000, 0xfeff);
+          }
+          usedTokens.add(fnToken);
+          compiledItems.push({ path: item.path, fnName: item.fnName, fnToken, compiled });
+        }
+        directWasmItems.length = 0;
+      }
+    }
+
+    // Rewrite direct-compiled WASM functions: return _$wi().<exportName>(p0, p1, ...)
+    if (useWasm && directWasmItems.length > 0) {
+      for (const { path, fnName, compiledWasm } of directWasmItems) {
+        const argIdents: t.Identifier[] = [];
+        const newParams: t.Identifier[] = [];
+        for (let i = 0; i < path.node.params.length; i++) {
+          const pName = prng.ident("_0x");
+          argIdents.push(t.identifier(pName));
+          newParams.push(t.identifier(pName));
+        }
+        path.node.params = newParams;
+
+        const callWasm = t.callExpression(
+          t.memberExpression(
+            t.callExpression(t.identifier(wasmInitIdent), []),
+            t.identifier(compiledWasm.exportName)
+          ),
+          argIdents
+        );
+        path.node.body = t.blockStatement([t.returnStatement(callWasm)]);
+
+        symbols.push({
+          original: fnName,
+          obfuscated: `${wasmInitIdent}.${compiledWasm.exportName}`,
+          file: filename,
+          kind: "wasm_function",
+          tier: "critical",
+        });
+        totalProtected++;
+      }
+    }
+
+    // Rewrite unified VM functions: return _$vm(fnToken, envArray, argIdents)
     for (const { path, fnName, fnToken, compiled } of compiledItems) {
       const envArray = t.arrayExpression(
         compiled.envBindings.map((b) => {
@@ -1892,7 +2190,6 @@ export function runVmBytecodePass(
       }
       path.node.params = newParams;
 
-      // Call unified VM dispatcher with opaque numeric fnToken (no per-function payload or key literals)
       const callVm = t.callExpression(t.identifier(vmIdent), [
         t.numericLiteral(fnToken),
         envArray,
@@ -1908,25 +2205,45 @@ export function runVmBytecodePass(
         kind: "vm_function",
         tier: "critical",
       });
+      totalProtected++;
     }
+
+    const fallbackPayloadB64 = useWasm
+      ? ""
+      : Buffer.from(
+          buildAndEncryptUnifiedContainerBytes(
+            compiledItems.map(({ fnToken, compiled }) => ({ fnToken, compiled })),
+            xorInit,
+            stride,
+            enc,
+            prng,
+            tuning.vm_padding_max
+          )
+        ).toString("base64");
 
     protectedIds.add(vmIdent);
     protectedIds.add(vmCacheIdent);
+    if (useWasm) {
+      protectedIds.add(wasmInitIdent);
+      protectedIds.add(wasmCacheIdent);
+    }
+
     const vmRuntime = buildVmInterpreterAst(
       vmIdent,
       vmCacheIdent,
-      unifiedPayloadB64,
+      fallbackPayloadB64,
       enc,
       prng,
       protectedIds,
       mbaTemplates,
-      tuning
+      tuning,
+      wasmOpts
     );
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }
 
   return {
-    virtualizedFunctions: compiledItems.length,
+    virtualizedFunctions: totalProtected,
     fallbackNodes,
     symbols,
     warnings,

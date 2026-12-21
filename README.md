@@ -102,7 +102,10 @@ Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff
 - **Tiered Pass Composition** (`fogger-js`):
   - `hot` → deterministic opt-in property mangling + scope-safe identifier mangling (module + post-bundle chunk).
   - `standard` → GLSL comment stripping → opt-in property mangling → CBC-feedback string encryption (per-string IV) → **Rust `egg` E-Graph non-linear degree-2 polynomial MBA (`Math.imul`)** + uint32 XOR + **IEEE-754 bit-exact Float MBA** → 4-family number-theoretic opaque predicates → XOR-delta CFF with decoy states → mangling.
-  - `critical` → GLSL comment stripping → opt-in property mangling → **unified synchronous bytecode VM** (merges all critical functions per module into one lazy-cached encrypted container with a shared shuffled constant pool, random-padded bytecode, opaque numeric `fnToken` dispatch, environment-bound header mixing, 5 fused super-opcodes, 9 polymorphic duplicated alias handlers — 42 shuffled `case` handlers total — per-instruction global-PC opcode masking, CBC-feedback bytecode encryption, Seeded Integrity Hash, and a self-obfuscated VM interpreter with `egg` non-linear MBA + opaque predicates) → mangling.
+  - `critical` → GLSL comment stripping → opt-in property mangling → **obfuscated WebAssembly + unified VM backend** (`vm_backend = "wasm"` default, `"js"` fallback):
+    - Pure-numeric `critical` functions (e.g. `calculateDamage`) compile directly into compact (`< 4 KB` sync) obfuscated `.wasm` binaries with XOR+rotl masked `i64 → f64` constants and runtime unlock guards.
+    - Complex JS-interop `critical` functions (strings, objects, GLSL) merge into one unified encrypted VM container stored inside the `.wasm` **Data Section** — CBC decryption, Seeded Integrity Hash verification, and dynamic per-PC opcode unmasking all execute inside WebAssembly, while the `.wasm` binary itself is XOR-masked against live built-ins (`envMix`) with zero plaintext `\0asm` (`AGFzbQ`) magic in JS.
+    - Self-obfuscated 42-case VM dispatcher (5 super-opcodes + 9 polymorphic aliases + `egg` non-linear MBA + opaque predicates) → mangling.
 - **Vite Module-Level Transform Boundary** ([ADR 0002](./docs/adr/0002-vite-module-transform-and-minifier-boundary.md)): Runs in `transform` (preserving per-file globs, inline Directives, and tree-shaking) while preventing esbuild constant-folding from simplifying MBA/opaque predicates.
 - **Domain Glossary**: Canonical terminology lives in [GLOSSARY.md](./GLOSSARY.md).
 
@@ -113,31 +116,31 @@ Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff
 Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./examples/games/threejs/orbital-dodge) (600-instance `InstancedMesh` hot loop, custom GLSL `ShaderMaterial`, 3 `critical` anti-cheat targets). Full artifacts live in [`data/games/threejs/orbital-dodge/v1-default/`](./data/games/threejs/orbital-dodge/v1-default/).
 
 <p align="center">
-  <img src="./docs/assets/chart-perf-vs-protection.svg" alt="60 FPS frame budget impact (~0 ms overhead) vs static secret leak reduction from Baseline to Fogger v4" width="100%" />
+  <img src="./docs/assets/chart-perf-vs-protection.svg" alt="60 FPS frame budget impact (+0.031 ms with sync WebAssembly) vs static secret leak reduction from Baseline to Fogger v5" width="100%" />
 </p>
 
 <p align="center">
-  <img src="./docs/assets/chart-rea-explosion.svg" alt="morluto/rea static analysis complexity explosion: Baseline vs Fogger v4" width="100%" />
+  <img src="./docs/assets/chart-rea-explosion.svg" alt="morluto/rea static analysis complexity explosion: Baseline vs Fogger v5 (WASM + egg MBA)" width="100%" />
 </p>
 
 ### Build & Protection Metrics (`v1-default`, Seed `4f626974616c446f64676532303236ff`)
 
 | Metric | Baseline | Fogger (`alpha`) | Delta |
 | :--- | ---: | ---: | :--- |
-| Game chunk size (`vendor-three` excluded) | `5 742 B` | `81 889 B` | `14.26x` *(2 unified 42-case VMs + `egg` non-linear MBA + Float MBA)* |
-| Vite production build time | `408 ms` | `939 ms` | `+531 ms` *(includes Rust `egg` e-graph saturation)* |
-| WebGL avg frame time (120 frames, Playwright Chromium) | `0.070 ms` | `0.063 ms` | `~0 ms` (`-0.007 ms`, `functionalMatch: true`, `0` WebGL errors) |
-| Virtualized `critical` functions | `0` | `5` | 3 anti-cheat targets + 2 GLSL shader functions merged into 2 unified containers |
-| Encrypted strings / GLSL shaders | `0` / `0` | `13` / `2` | `#include <common>` & uniforms preserved; GLSL sealed inside unified VM constant pool |
+| Game chunk size (`vendor-three` excluded) | `5 742 B` | `82 477 B` | `14.36x` *(2 sync obfuscated `.wasm` modules `1.49 KB` + `1.39 KB` + `egg` MBA + Float MBA)* |
+| Vite production build time | `403 ms` | `959 ms` | `+556 ms` *(includes Rust `egg` e-graph saturation + WASM binary emission)* |
+| WebGL avg frame time (120 frames, Playwright Chromium) | `0.048 ms` | `0.079 ms` | `+0.031 ms` (`< 0.19%` of 60 FPS budget, `functionalMatch: true`, `0` WebGL errors) |
+| Protected `critical` functions | `0` | `5` | `1` direct obfuscated `.wasm` (`calculateDamage`) + `4` WASM-backed unified VM functions |
+| Encrypted strings / GLSL shaders | `0` / `0` | `13` / `2` | `#include <common>` & uniforms preserved; GLSL sealed inside WASM Data Section |
 
 ### Deobfuscation & Reverse-Engineering Resistance
 
 | Tool / Attack Class | Category | Output Size | Result | Status |
 | :--- | :--- | ---: | :--- | :--- |
-| Raw obfuscated chunk | — | `81 889 B` | **0 / 25** plaintext markers *(incl. `1.65`, `1.8` floats; `369` non-linear `Math.imul` MBA sites)* | Pass |
-| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `81 174 B` | **0 / 25** plaintext markers | Blocked |
-| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `96 017 B` | **0 / 25** plaintext markers (`shifted = 0 arrays = 0`) | Blocked |
-| [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | Assisted Reverse-Engineering (static CLI) | `24.36 MB` evidence (`~8.51M` tokens) | **`8 062` semantic unknowns** (`8.07x` vs baseline `999`, **`780x`** agent budget), **0** leaks | Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
+| Raw obfuscated chunk | — | `82 477 B` | **0 / 26** plaintext markers *(incl. `1.65`, `1.8`, `AGFzbQ`; `374` non-linear `Math.imul` sites)* | Pass |
+| [`webcrack`](https://github.com/j4k0xb/webcrack) | Deterministic Deobfuscation | `81 300 B` | **0 / 26** plaintext markers | Blocked |
+| [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `97 606 B` | **0 / 26** plaintext markers (`shifted = 0 arrays = 0`) | Blocked |
+| [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | Assisted Reverse-Engineering (static CLI) | `24.16 MB` evidence (`~8.45M` tokens) | **`8 034` semantic unknowns** (`8.04x`, **`773x`** agent budget) + **WASM opaque**, **0** leaks | Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
 | Clean-Room AI Evaluator (Round 2) | Assisted Reverse-Engineering (blind static) | — | **0 secrets / 0 formulas / 0 GLSL lines recovered** across C1–C4 | Secrets Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
 | **Adversarial Tuner Winner** (`--max-bytes 110000`) | Acoda-style Pareto optimization (`[tuning]`) | `94 351 B` chunk (`29.13 MB` REA) | **`9 650` REA unknowns** (`9.66x`, **`932x`** agent budget), **`+0.003 ms/frame`** WebGL delta, **0** leaks | Verified ([`tuning-report.json`](./data/games/threejs/orbital-dodge/v1-default/tuning-report.json)) |
 

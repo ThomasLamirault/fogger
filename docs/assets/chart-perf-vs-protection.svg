@@ -15,7 +15,7 @@
   <!-- LEFT PANEL: 60 FPS Budget Impact -->
   <rect x="20" y="20" width="420" height="260" rx="10" fill="#0b1224" stroke="#334155" stroke-width="1.2"/>
   <text x="38" y="46" fill="#f8fafc" font-size="14" class="heading">60 FPS Frame Budget (Playwright WebGL)</text>
-  <text x="38" y="64" fill="#94a3b8" font-size="10">120 frames · 600 InstancedMesh + GLSL shader · 0 WebGL errors</text>
+  <text x="38" y="64" fill="#94a3b8" font-size="10">120 frames · 600 InstancedMesh + sync WASM · 0 WebGL errors</text>
 
   <!-- 60 FPS Budget Bar (16.67ms) -->
   <text x="38" y="96" fill="#cbd5e1" font-size="10.5">60 FPS Frame Budget (16.67 ms)</text>
@@ -24,30 +24,31 @@
   <text x="410" y="117" fill="#86efac" font-size="9.5" text-anchor="end">16.670 ms</text>
 
   <!-- Baseline vs Obfuscated zoomed view (0..0.10ms scale -> 380px) -->
-  <text x="38" y="150" fill="#94a3b8" font-size="10">Zoomed JS + WebGL Tick Time (scale: 0.00 → 0.10 ms):</text>
+  <text x="38" y="150" fill="#94a3b8" font-size="10">Zoomed JS + WASM + WebGL Tick (scale: 0.00 → 0.10 ms):</text>
 
   <text x="38" y="176" fill="#cbd5e1" font-size="10.5">Baseline</text>
-  <rect x="130" y="164" width="230" height="16" rx="4" fill="#475569"/>
-  <text x="368" y="176" fill="#e2e8f0" font-size="10">0.070 ms</text>
+  <rect x="130" y="164" width="144" height="16" rx="4" fill="#475569"/>
+  <text x="282" y="176" fill="#e2e8f0" font-size="10">0.048 ms</text>
 
-  <text x="38" y="206" fill="#4ade80" font-size="10.5" font-weight="bold">Fogger v4</text>
-  <rect x="130" y="194" width="207" height="16" rx="4" fill="#22c55e"/>
-  <text x="345" y="206" fill="#4ade80" font-size="10" font-weight="bold">0.063 ms</text>
+  <text x="38" y="206" fill="#4ade80" font-size="10.5" font-weight="bold">Fogger WASM</text>
+  <rect x="130" y="194" width="144" height="16" rx="4" fill="#22c55e"/>
+  <rect x="274" y="194" width="93" height="16" rx="3" fill="#38bdf8"/>
+  <text x="373" y="206" fill="#38bdf8" font-size="10" font-weight="bold">0.079 ms</text>
 
   <!-- Delta Callout -->
   <rect x="38" y="228" width="380" height="36" rx="7" fill="#052e16" stroke="#22c55e" stroke-opacity="0.6"/>
-  <text x="52" y="250" fill="#4ade80" font-size="11" font-weight="bold">Delta: ~0.00 ms (-0.007 ms)</text>
-  <text x="404" y="250" fill="#bbf7d0" font-size="10" text-anchor="end">0% 60 FPS hot-path cost</text>
+  <text x="52" y="250" fill="#4ade80" font-size="11" font-weight="bold">Delta: +0.031 ms/frame</text>
+  <text x="404" y="250" fill="#bbf7d0" font-size="10" text-anchor="end">&lt; 0.19% of 60 FPS budget</text>
 
   <!-- RIGHT PANEL: Secret Leak Reduction Across Hardening Iterations -->
   <rect x="460" y="20" width="420" height="260" rx="10" fill="#0b1224" stroke="#334155" stroke-width="1.2"/>
-  <text x="478" y="46" fill="#f8fafc" font-size="14" class="heading">Static Secret Leaks (Baseline → v1.1 → v4)</text>
-  <text x="478" y="64" fill="#94a3b8" font-size="10">Clean-Room AI Static Challenges (C1–C4) &amp; 25 Auto Markers</text>
+  <text x="478" y="46" fill="#f8fafc" font-size="14" class="heading">Static Secret Leaks (Baseline → v1.1 → WASM)</text>
+  <text x="478" y="64" fill="#94a3b8" font-size="10">Clean-Room AI Static Challenges (C1–C4) &amp; 26 Auto Markers</text>
 
   <!-- Axis baseline y=218, max bar height=110 (4 challenges) -->
   <line x1="490" y1="218" x2="856" y2="218" stroke="#334155" stroke-width="1.2"/>
 
-  <!-- Column 1: Baseline (4/4 challenges leaked, 25/25 markers) -->
+  <!-- Column 1: Baseline (4/4 challenges leaked, 26/26 markers) -->
   <rect x="515" y="108" width="66" height="110" rx="5" fill="#f43f5e"/>
   <text x="548" y="100" fill="#fda4af" font-size="11" font-weight="bold" text-anchor="middle">4 / 4</text>
   <text x="548" y="168" fill="#ffffff" font-size="9.5" font-weight="bold" text-anchor="middle">25/25</text>
@@ -63,12 +64,12 @@
   <text x="673" y="236" fill="#fbbf24" font-size="10.5" text-anchor="middle">Fogger v1.1</text>
   <text x="673" y="250" fill="#94a3b8" font-size="9" text-anchor="middle">(Round 1)</text>
 
-  <!-- Column 3: Fogger v4 (egg E-Graph MBA + Float MBA + Unified 42-case VM: 0/4 secrets, 0/25 auto!) -->
+  <!-- Column 3: Fogger WASM + egg MBA (0/4 secrets, 0/26 auto markers!) -->
   <rect x="765" y="210" width="66" height="8" rx="3" fill="#22c55e"/>
   <text x="798" y="198" fill="#4ade80" font-size="12" font-weight="bold" text-anchor="middle">0 / 4</text>
-  <text x="798" y="182" fill="#86efac" font-size="9.5" text-anchor="middle">0/25 auto</text>
-  <text x="798" y="236" fill="#4ade80" font-size="10.5" font-weight="bold" text-anchor="middle">Fogger v4</text>
-  <text x="798" y="250" fill="#86efac" font-size="9" text-anchor="middle">(egg MBA+VM)</text>
+  <text x="798" y="182" fill="#86efac" font-size="9.5" text-anchor="middle">0/26 auto</text>
+  <text x="798" y="236" fill="#4ade80" font-size="10.5" font-weight="bold" text-anchor="middle">Fogger WASM</text>
+  <text x="798" y="250" fill="#86efac" font-size="9" text-anchor="middle">(WASM+egg)</text>
 
-  <text x="478" y="272" fill="#64748b" font-size="8.5">*Round 1 leaked module tables; v4 seals secrets in unified VMs + 369 non-linear egg MBA sites.</text>
+  <text x="478" y="272" fill="#64748b" font-size="8.5">*Round 1 leaked tables; now secrets live in sync .wasm binaries (&lt;4KB) + 374 non-linear MBA sites.</text>
 </svg>

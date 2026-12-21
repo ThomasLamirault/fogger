@@ -1,5 +1,6 @@
 export type Tier = "skip" | "hot" | "standard" | "critical";
 export type VmFallback = "error" | "ast";
+export type VmBackend = "wasm" | "js";
 
 export interface TierRule {
   pattern: string;
@@ -42,6 +43,7 @@ export interface ExecutionPlan {
   tier_rules: TierRule[];
   exclude: string[];
   vm_fallback: VmFallback;
+  vm_backend?: VmBackend;
   mangle_properties?: string[];
   mba_templates?: MbaTemplate[];
   tuning?: PassTuning;
@@ -53,7 +55,7 @@ export interface SymbolEntry {
   original: string;
   obfuscated: string;
   file: string;
-  kind: "identifier" | "function" | "vm_function" | "property";
+  kind: "identifier" | "function" | "vm_function" | "wasm_function" | "property";
   tier: Tier;
 }
 

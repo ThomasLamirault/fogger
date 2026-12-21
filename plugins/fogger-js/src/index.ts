@@ -149,7 +149,8 @@ export function transformModule(
         protectedIds,
         targetTiers,
         plan.mba_templates ?? [],
-        tuning
+        tuning,
+        plan.vm_backend ?? "wasm"
       );
       virtualizedFunctions += vmRes.virtualizedFunctions;
       vmFallbackNodes = vmRes.fallbackNodes;

@@ -45,6 +45,7 @@ const SECRET_MARKERS = [
   '"base64"',
   "1.65",
   "1.8",
+  "AGFzbQ",
 ];
 
 export interface TunerOptions {

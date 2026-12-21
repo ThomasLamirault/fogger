@@ -541,4 +541,99 @@ describe("fogger-js transformModule seam", () => {
       expect(obf.hashMix(a, b)).toBe(orig.hashMix(a, b));
     }
   });
+
+  it("compiles pure-numeric critical functions directly to obfuscated WebAssembly and hosts unified VM crypto/unmask inside WASM", async () => {
+    const source = `
+      const PREFIX = "WASM_SEAL";
+
+      /* @fogger:critical */
+      export function calculateDamage(distance, velocity, shield) {
+        const safeRadius = 1.65;
+        if (distance >= safeRadius) return 0;
+        const proximity = (safeRadius - distance) / safeRadius;
+        const rawKinetic = Math.floor(proximity * (velocity * 18 + 24));
+        const shieldAbsorb = Math.floor(shield * 0.42);
+        let net = rawKinetic - shieldAbsorb;
+        if (velocity > 12 && shield < 20) {
+          net = net + 17;
+        }
+        return net > 0 ? net : 1;
+      }
+
+      /* @fogger:critical */
+      export function signScore(score, hits) {
+        let acc = (score * 37) ^ (hits * 19);
+        return PREFIX + "-" + (acc >>> 0).toString(16);
+      }
+    `;
+
+    const wasmRes = transformModule(
+      source,
+      "src/wasm-crit.js",
+      makePlan({ vm_backend: "wasm" }),
+      "critical"
+    );
+
+    expect(wasmRes.metrics.virtualized_functions).toBe(2);
+    expect(wasmRes.symbol_map.some((s) => s.original === "calculateDamage" && s.kind === "wasm_function")).toBe(true);
+    expect(wasmRes.symbol_map.some((s) => s.original === "signScore" && s.kind === "vm_function")).toBe(true);
+
+    // Must instantiate WebAssembly synchronously and hide the \0asm (AGFzbQ) magic + all secrets/floats
+    expect(wasmRes.code).toContain("WebAssembly.Module");
+    expect(wasmRes.code).not.toContain("AGFzbQ");
+    expect(wasmRes.code).not.toContain("WASM_SEAL");
+    expect(wasmRes.code).not.toContain("1.65");
+    expect(wasmRes.code).not.toContain("0.42");
+
+    // Both direct WASM function AND unified VM Data Section live inside ONE single Base64 payload
+    const b64Matches = [...wasmRes.code.matchAll(/"([A-Za-z0-9+/]{32,}={0,2})"/g)];
+    expect(b64Matches.length).toBe(1);
+
+    const orig = await evalExports<{
+      calculateDamage: (d: number, v: number, s: number) => number;
+      signScore: (s: number, h: number) => string;
+    }>(source);
+    const obf = await evalExports<{
+      calculateDamage: (d: number, v: number, s: number) => number;
+      signScore: (s: number, h: number) => string;
+    }>(wasmRes.code);
+
+    for (const [d, v, s] of [
+      [2.0, 10, 40],
+      [1.65, 10, 40],
+      [0.4, 15, 10],
+      [0.9, 8, 50],
+      [0.1, 25, 0],
+    ]) {
+      expect(obf.calculateDamage(d, v, s)).toBe(orig.calculateDamage(d, v, s));
+    }
+    expect(obf.signScore(730, 2)).toBe(orig.signScore(730, 2));
+    expect(obf.signScore(0, 0)).toBe(orig.signScore(0, 0));
+
+    // Tampering 1 byte in the masked WASM payload breaks BOTH direct WASM and VM functions
+    const payload = b64Matches[0][1];
+    const buf = Buffer.from(payload, "base64");
+    buf[Math.floor(buf.length / 2)] ^= 0xff;
+    const tampered = await evalExports<{
+      calculateDamage: (d: number, v: number, s: number) => number;
+      signScore: (s: number, h: number) => string;
+    }>(wasmRes.code.replace(payload, buf.toString("base64")));
+    expect(() => tampered.calculateDamage(0.4, 15, 10)).toThrow();
+    expect(() => tampered.signScore(730, 2)).toThrow();
+
+    // Explicit vm_backend: "js" stays pure JS with zero WebAssembly usage
+    const jsRes = transformModule(
+      source,
+      "src/wasm-crit.js",
+      makePlan({ vm_backend: "js" }),
+      "critical"
+    );
+    expect(jsRes.code).not.toContain("WebAssembly");
+    const obfJs = await evalExports<{
+      calculateDamage: (d: number, v: number, s: number) => number;
+      signScore: (s: number, h: number) => string;
+    }>(jsRes.code);
+    expect(obfJs.calculateDamage(0.4, 15, 10)).toBe(orig.calculateDamage(0.4, 15, 10));
+    expect(obfJs.signScore(730, 2)).toBe(orig.signScore(730, 2));
+  });
 });

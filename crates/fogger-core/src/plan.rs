@@ -107,6 +107,7 @@ pub fn build_execution_plan_with_tuning(
         tier_rules: cfg.tiers,
         exclude: cfg.exclude,
         vm_fallback: cfg.js.vm_fallback,
+        vm_backend: cfg.js.vm_backend,
         mangle_properties: cfg.js.mangle_properties,
         mba_templates,
         tuning,

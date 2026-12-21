@@ -67,6 +67,8 @@ const SECRET_MARKERS = [
   // IEEE-754 Float MBA markers (physics/hitbox thresholds)
   "1.65",
   "1.8",
+  // Obfuscated WebAssembly magic header must never appear in plaintext
+  "AGFzbQ",
 ];
 
 function findGameChunk(distDir: string): string {

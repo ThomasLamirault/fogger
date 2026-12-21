@@ -20,6 +20,14 @@ pub enum VmFallback {
     Ast,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VmBackend {
+    #[default]
+    Wasm,
+    Js,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TierRule {
     pub pattern: String,
@@ -118,6 +126,8 @@ pub struct ExecutionPlan {
     pub tier_rules: Vec<TierRule>,
     pub exclude: Vec<String>,
     pub vm_fallback: VmFallback,
+    #[serde(default)]
+    pub vm_backend: VmBackend,
     #[serde(default)]
     pub mangle_properties: Vec<String>,
     #[serde(default)]

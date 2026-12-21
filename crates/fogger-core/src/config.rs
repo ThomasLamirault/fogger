@@ -1,4 +1,4 @@
-use fogger_protocol::{PassTuning, Tier, TierRule, VmFallback};
+use fogger_protocol::{PassTuning, Tier, TierRule, VmBackend, VmFallback};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -27,6 +27,8 @@ pub struct FoggerConfig {
 pub struct JsConfig {
     #[serde(default)]
     pub vm_fallback: VmFallback,
+    #[serde(default)]
+    pub vm_backend: VmBackend,
     #[serde(default)]
     pub mangle_properties: Vec<String>,
 }
