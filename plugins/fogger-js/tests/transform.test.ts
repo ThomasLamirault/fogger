@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { transformModule, type ExecutionPlan } from "../src/index.js";
 
@@ -491,5 +493,52 @@ describe("fogger-js transformModule seam", () => {
     const tamperedCode = res.code.replace(payload, buf.toString("base64"));
     const tampered = await evalExports<{ fnB: (a: number, b: number) => string }>(tamperedCode);
     expect(() => tampered.fnB(15, 7)).toThrow();
+  });
+
+  it("compiles Rust egg non-linear e-graph MBA templates from fogger plan with bit-exact 32-bit semantics", async () => {
+    const repoRoot = path.resolve(import.meta.dirname, "../../..");
+    const foggerBin = path.join(repoRoot, "target/debug/fogger");
+    const cfgPath = path.join(repoRoot, "examples/games/threejs/orbital-dodge/fogger.toml");
+    const planJson = execFileSync(foggerBin, ["plan", "--config", cfgPath], {
+      encoding: "utf8",
+    });
+    const plan = JSON.parse(planJson) as ExecutionPlan;
+
+    expect(plan.mba_templates).toBeDefined();
+    expect(plan.mba_templates!.length).toBeGreaterThanOrEqual(14);
+    expect(plan.mba_templates!.some((t) => t.nonlinear)).toBe(true);
+
+    const source = `
+      export function hashMix(a, b) {
+        const s1 = (a ^ b) + 4242;
+        const s2 = ((s1 ^ 0xdeadbeef) >>> 0);
+        const s3 = (Math.imul(s2, 2654435761) ^ 1013904223) >>> 0;
+        return (s3 - 9182) | 0;
+      }
+    `;
+
+    const res = transformModule(source, "src/mba-egg.js", plan, "standard");
+
+    // Non-linear egg templates must compile into Math.imul polynomial MBA and hide all constants
+    expect(res.code).toContain("Math.imul(");
+    expect(res.code).not.toContain("4242");
+    expect(res.code).not.toContain("2654435761");
+    expect(res.code).not.toContain("3735928559");
+    expect(res.code).not.toContain("1013904223");
+    expect(res.code).not.toContain("9182");
+
+    const orig = await evalExports<{ hashMix: (a: number, b: number) => number }>(source);
+    const obf = await evalExports<{ hashMix: (a: number, b: number) => number }>(res.code);
+
+    for (const [a, b] of [
+      [0, 0],
+      [1, -1],
+      [-2147483648, 2147483647],
+      [0x55555555, 0xaaaaaaaa],
+      [3.7, 2.7], // fractional JS inputs coerced via ToInt32 on bitwise ^
+      [999999, 123456],
+    ]) {
+      expect(obf.hashMix(a, b)).toBe(orig.hashMix(a, b));
+    }
   });
 });

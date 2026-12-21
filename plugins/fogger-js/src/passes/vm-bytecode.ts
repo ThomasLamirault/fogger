@@ -7,7 +7,7 @@ import { getEffectiveTier, type TierMap } from "../directives.js";
 import { type SeededPrng } from "../prng.js";
 import { runMbaConstantsPass } from "./mba-constants.js";
 import { runOpaquePredicatesPass } from "./opaque-predicates.js";
-import type { SymbolEntry, Tier, VmFallback } from "../types.js";
+import type { MbaTemplate, SymbolEntry, Tier, VmFallback } from "../types.js";
 
 export class VmUnsupportedError extends Error {
   constructor(message: string) {
@@ -1356,7 +1356,8 @@ function buildVmInterpreterAst(
   unifiedPayloadB64: string,
   enc: VmEncodingConfig,
   prng: SeededPrng,
-  outerProtectedIds: Set<string>
+  outerProtectedIds: Set<string>,
+  mbaTemplates: readonly MbaTemplate[]
 ): t.Statement[] {
   // Randomize every interpreter-internal variable name so no static VM signature exists
   const pTok = prng.ident("_0x");
@@ -1700,7 +1701,7 @@ function buildVmInterpreterAst(
   const vmAst = parse(code, { sourceType: "module" });
   const vmTierMap: TierMap = { fileTier: "standard", nodeTiers: new WeakMap() };
   const vmProtected = new Set<string>();
-  runMbaConstantsPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]));
+  runMbaConstantsPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]), mbaTemplates);
   runOpaquePredicatesPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]));
   for (const id of vmProtected) {
     outerProtectedIds.add(id);
@@ -1722,7 +1723,8 @@ export function runVmBytecodePass(
   prng: SeededPrng,
   vmFallback: VmFallback,
   protectedIds: Set<string>,
-  targetTiers: ReadonlySet<Tier>
+  targetTiers: ReadonlySet<Tier>,
+  mbaTemplates: readonly MbaTemplate[] = []
 ): VmPassResult {
   if (targetTiers.size === 0) {
     return {
@@ -1904,7 +1906,8 @@ export function runVmBytecodePass(
       unifiedPayloadB64,
       enc,
       prng,
-      protectedIds
+      protectedIds,
+      mbaTemplates
     );
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }

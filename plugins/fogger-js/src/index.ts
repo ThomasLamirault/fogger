@@ -123,7 +123,14 @@ export function transformModule(
     } else if (passName === "string-encrypt") {
       encryptedStrings += runStringEncryptPass(ast, tierMap, prng, protectedIds, targetTiers).encryptedStrings;
     } else if (passName === "mba-constants") {
-      runMbaConstantsPass(ast, tierMap, prng, protectedIds, targetTiers);
+      runMbaConstantsPass(
+        ast,
+        tierMap,
+        prng,
+        protectedIds,
+        targetTiers,
+        plan.mba_templates ?? []
+      );
     } else if (passName === "vm-bytecode") {
       const vmRes = runVmBytecodePass(
         ast,
@@ -132,7 +139,8 @@ export function transformModule(
         prng,
         plan.vm_fallback,
         protectedIds,
-        targetTiers
+        targetTiers,
+        plan.mba_templates ?? []
       );
       virtualizedFunctions += vmRes.virtualizedFunctions;
       vmFallbackNodes = vmRes.fallbackNodes;

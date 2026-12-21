@@ -3,10 +3,10 @@
   "profile": "v1-default",
   "build_seed": "4f626974616c446f64676532303236ff",
   "baseline_game_bytes": 5742,
-  "obfuscated_game_bytes": 72222,
-  "size_ratio": 12.58,
-  "baseline_build_ms": 402,
-  "obfuscated_build_ms": 652,
+  "obfuscated_game_bytes": 81889,
+  "size_ratio": 14.26,
+  "baseline_build_ms": 408,
+  "obfuscated_build_ms": 939,
   "virtualized_functions": 5,
   "encrypted_strings": 13,
   "encrypted_shaders": 2,
@@ -14,17 +14,17 @@
     {
       "tool": "obfuscated",
       "leaked_markers": [],
-      "output_bytes": 72222
+      "output_bytes": 81889
     },
     {
       "tool": "webcrack",
       "leaked_markers": [],
-      "output_bytes": 75407
+      "output_bytes": 81174
     },
     {
       "tool": "synchrony",
       "leaked_markers": [],
-      "output_bytes": 86717
+      "output_bytes": 96017
     }
   ]
 }

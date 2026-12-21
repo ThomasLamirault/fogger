@@ -38,6 +38,14 @@ fn builds_canonical_execution_plan_from_toml_and_resolves_tiers() {
         vec!["scoreSignature".to_string(), "sessionToken".to_string()]
     );
     assert!(!plan.passes_by_tier[&Tier::Critical].contains(&"string-encrypt".to_string()));
+    assert!(
+        plan.mba_templates.len() >= 14,
+        "expected egg-synthesized MBA templates in ExecutionPlan"
+    );
+    assert!(
+        plan.mba_templates.iter().any(|t| t.nonlinear),
+        "expected non-linear degree-2 MBA templates in ExecutionPlan"
+    );
 
     assert_eq!(
         resolve_file_tier(&plan, "src/render/loop.ts").unwrap(),

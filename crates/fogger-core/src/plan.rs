@@ -88,6 +88,7 @@ pub fn build_execution_plan(
     }
 
     let passes_by_tier = default_passes_for_language(&cfg.language);
+    let mba_templates = fogger_mba::synthesize_mba_templates(&build_seed);
 
     Ok(ExecutionPlan {
         version: PROTOCOL_VERSION,
@@ -98,6 +99,7 @@ pub fn build_execution_plan(
         exclude: cfg.exclude,
         vm_fallback: cfg.js.vm_fallback,
         mangle_properties: cfg.js.mangle_properties,
+        mba_templates,
         passes_by_tier,
         symbol_map_path: cfg.symbol_map_path,
     })

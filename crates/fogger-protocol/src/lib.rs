@@ -26,6 +26,42 @@ pub struct TierRule {
     pub tier: Tier,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MbaOp {
+    Add,
+    Sub,
+    Xor,
+    And,
+    Or,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "k", rename_all = "lowercase")]
+pub enum MbaExpr {
+    Var {
+        n: String,
+    },
+    Num {
+        v: i32,
+    },
+    Not {
+        a: Box<MbaExpr>,
+    },
+    Bin {
+        op: String,
+        l: Box<MbaExpr>,
+        r: Box<MbaExpr>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MbaTemplate {
+    pub op: MbaOp,
+    pub nonlinear: bool,
+    pub expr: MbaExpr,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionPlan {
     pub version: u32,
@@ -37,6 +73,8 @@ pub struct ExecutionPlan {
     pub vm_fallback: VmFallback,
     #[serde(default)]
     pub mangle_properties: Vec<String>,
+    #[serde(default)]
+    pub mba_templates: Vec<MbaTemplate>,
     pub passes_by_tier: BTreeMap<Tier, Vec<String>>,
     pub symbol_map_path: Option<String>,
 }

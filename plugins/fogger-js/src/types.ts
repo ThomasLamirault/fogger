@@ -6,6 +6,20 @@ export interface TierRule {
   tier: Tier;
 }
 
+export type MbaOp = "add" | "sub" | "xor" | "and" | "or";
+
+export type MbaExpr =
+  | { k: "var"; n: "x" | "y" }
+  | { k: "num"; v: number }
+  | { k: "not"; a: MbaExpr }
+  | { k: "bin"; op: "+" | "-" | "*" | "&" | "|" | "^"; l: MbaExpr; r: MbaExpr };
+
+export interface MbaTemplate {
+  op: MbaOp;
+  nonlinear: boolean;
+  expr: MbaExpr;
+}
+
 export interface ExecutionPlan {
   version: number;
   language: string;
@@ -15,6 +29,7 @@ export interface ExecutionPlan {
   exclude: string[];
   vm_fallback: VmFallback;
   mangle_properties?: string[];
+  mba_templates?: MbaTemplate[];
   passes_by_tier: Record<Tier, string[]>;
   symbol_map_path: string | null;
 }

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+fogger-mba = { path = "../fogger-mba" }
 fogger-protocol = { path = "../fogger-protocol" }
 getrandom.workspace = true
 globset.workspace = true

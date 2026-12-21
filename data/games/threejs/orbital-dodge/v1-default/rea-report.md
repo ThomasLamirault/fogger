@@ -10,25 +10,25 @@
 
 ## 1. Live `morluto/rea` Static Analysis (`analyze-javascript-application`)
 
-Executed live against both chunks (`baseline` vs `obfuscated` v3 — Float MBA + Anti-`CASCADE`/Anti-`VMSpec` merged VM):
+Executed live against `baseline` vs `obfuscated` across hardening iterations (v2 Float MBA → v3 Merged 42-case VM → **v4 Rust `egg` Non-Linear E-Graph MBA**):
 
 ```bash
 npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbital-dodge/v1-default/obfuscated --json --no-retain
 npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbital-dodge/v1-default/baseline --json --no-retain
 ```
 
-| `morluto/rea` Metric | Baseline (`5 742 B`) | Fogger v2 + Float MBA (`61 792 B`) | Fogger v3 + Merged VM (`72 222 B`) | Multiplier vs Baseline |
-| :--- | ---: | ---: | ---: | :--- |
-| `visited_ast_nodes` | `1 693` | `10 248` (`6.05x`) | **`12 161`** | **7.18x** |
-| `semantic_unknowns` (total) | `999` | `4 355` (`4.36x`) | **`5 277`** | **5.28x** |
-| `call-flow` unknowns | `69` | `286` (`4.14x`) | **`372`** | **5.39x** |
-| `data-flow` unknowns | `770` | `2 996` (`3.89x`) | **`3 556`** | **4.62x** |
-| `object-flow` unknowns | `159` | `1 072` (`6.74x`) | **`1 348`** | **8.48x** |
-| `closure` retained relations | `84` | `729` (`8.68x`) | **`849`** | **10.11x** |
-| Complete Evidence JSON size | `2.77 MB` (`~922k` tok) | `15.52 MB` (`~5.17M` tok) | **`17.62 MB` (`~6.16M` tok)** | **6.36x** *(564x over REA's 32 KB agent budget)* |
-| Secret / float / symbol leaks (`0 / 25` markers) | — | **0** | **0** (`ORB_V1_SEAL`, alphabet, GLSL, `1.65`/`1.8` floats, symbols) | Blocked |
+| `morluto/rea` Metric | Baseline (`5 742 B`) | v2 Float MBA (`61 792 B`) | v3 Merged VM (`72 222 B`) | **v4 `egg` E-Graph MBA (`81 889 B`)** | Multiplier vs Baseline |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `visited_ast_nodes` | `1 693` | `10 248` (`6.05x`) | `12 161` (`7.18x`) | **`16 219`** | **9.58x** |
+| `semantic_unknowns` (total) | `999` | `4 355` (`4.36x`) | `5 277` (`5.28x`) | **`8 062`** | **8.07x** |
+| `call-flow` unknowns | `69` | `286` (`4.14x`) | `372` (`5.39x`) | **`727`** | **10.54x** |
+| `data-flow` unknowns | `770` | `2 996` (`3.89x`) | `3 556` (`4.62x`) | **`5 761`** | **7.48x** |
+| `object-flow` unknowns | `159` | `1 072` (`6.74x`) | `1 348` (`8.48x`) | **`1 573`** | **9.89x** |
+| `closure` retained relations | `84` | `729` (`8.68x`) | `849` (`10.11x`) | **`729`** | **8.68x** |
+| Complete Evidence JSON size | `2.77 MB` (`~922k` tok) | `15.52 MB` (`~5.17M` tok) | `17.62 MB` (`~6.16M` tok) | **`24.36 MB` (`~8.51M` tok)** | **8.79x** *(780x over REA's 32 KB agent budget)* |
+| Secret / float / symbol leaks (`0 / 25` markers) | — | **0** | **0** | **0** (`369` non-linear `Math.imul` MBA sites) | Blocked |
 
-*(Evidence SHA-256: `obfuscated` v3 = `ea7d900ebeac9dd5db993e66ef9f51d16ee9bd1b71b6bef3640ea0d62b835eb2`, `baseline` = `971bd2b8b20676546785078a05c2b869ffa9cbd5647d639f3d584799e4692df9`.)*
+*(Evidence SHA-256: `obfuscated` v4 = `9760664a27ccc5d6b2193184758cd23f3afdf284170b2120f3dfeab553fe1c4a`, `baseline` = `971bd2b8b20676546785078a05c2b869ffa9cbd5647d639f3d584799e4692df9`.)*
 
 ---
 
@@ -59,5 +59,6 @@ Executed **two independent clean-room blind static evaluations** (Round 1 before
 ## 3. Remaining Limitations & Future Hardening Ideas
 
 - **Target localization**: Even with internal `GameState` properties mangled (`scoreSignature`, `sessionToken`, `playerId`, `wave`, `shield`, `hits`, `ticks`, `hp`, `obstacles`, `speed`, `updateInstances`), the public HUD string, `window.__ORBITAL_BENCH__` test harness, and Three.js `uniforms` (`uTime`, `uDanger`) still let an analyst locate which `_0x...` function serves which role.
-- **v3 VM hardening landed**: Merged per-module encrypted VM containers (shared shuffled constant pool, padded shuffled bytecode stream, opaque numeric `fnToken` dispatch, lazy decode cache), 5 fused super-opcodes (anti-`VMSpec`), 9 polymorphic duplicated opcode handlers (42 shuffled `case` handlers per VM), and environment-bound header key mixing (anti-`CASCADE`), pushing `morluto/rea` to `5 277` semantic unknowns and `17.62 MB` (`~6.16M` tokens) while cutting WebGL frame overhead to `+0.005 ms/frame`.
-- **Scripted / dynamic RE threat (`morluto/rea` + Node / DevTools)**: Pure static analysis (`rea-agents@7.2.0` + blind AI reading) is blocked across all 4 challenges, but a live debugger hooking the VM interpreter could still observe runtime values. Next hardening targets: **non-linear MBA, GPU/GLSL shader control-flow obfuscation, and WebAssembly (WASM) execution** for ultra-critical logic.
+- **v3 VM hardening landed**: Merged per-module encrypted VM containers (shared shuffled constant pool, padded shuffled bytecode stream, opaque numeric `fnToken` dispatch, lazy decode cache), 5 fused super-opcodes (anti-`VMSpec`), 9 polymorphic duplicated opcode handlers (42 shuffled `case` handlers per VM), and environment-bound header key mixing (anti-`CASCADE`).
+- **v4 Rust `egg` E-Graph MBA landed**: Added `crates/fogger-mba` (`egg v0.11.0`) synthesizing Build-Seed-unique, verified degree-2 non-linear polynomial MBA templates (`disjoint-bilinear`, `bit-idempotent`, `ring-sqdiff`, compiled to exact 32-bit `Math.imul` in JS and reusable by future `fogger-cpp`), pushing `morluto/rea` to `16 219` visited AST nodes (`9.58x`), `8 062` semantic unknowns (`8.07x`), and `24.36 MB` (`~8.51M` tokens = `780x` agent budget) with `0` FPS regression (`0.063 ms` vs `0.070 ms`).
+- **Scripted / dynamic RE threat (`morluto/rea` + Node / DevTools)**: Pure static analysis (`rea-agents@7.2.0` + blind AI reading) is blocked across all 4 challenges, but a live debugger hooking the VM interpreter could still observe runtime values. Next hardening targets: **adversarial pass tuning (Acoda + REA/FPS score)** and **WebAssembly (WASM) execution** for ultra-critical logic.

@@ -1,0 +1,8 @@
+[package]
+name = "fogger-mba"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+egg.workspace = true
+fogger-protocol = { path = "../fogger-protocol" }
