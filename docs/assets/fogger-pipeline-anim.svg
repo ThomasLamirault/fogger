@@ -144,7 +144,7 @@
       <circle cx="0" cy="0" r="11" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="4 3"/>
       <circle cx="0" cy="0" r="4" fill="#38bdf8"/>
     </g>
-    <text x="416" y="242" fill="#fbbf24" font-size="8.5" text-anchor="middle">MBA · CFF-XOR · CBC</text>
+    <text x="416" y="242" fill="#fbbf24" font-size="8.5" text-anchor="middle">MBA · Float754 · CFF</text>
 
     <!-- VM Vault chamber at bottom of machine -->
     <rect x="360" y="254" width="112" height="56" rx="8" fill="#2e1065" stroke="#c084fc" stroke-width="1.4"/>
@@ -188,7 +188,7 @@
   <!-- Attackers on the right bouncing off the shield -->
   <rect x="734" y="78" width="146" height="62" rx="8" fill="#1f1224" stroke="#fb7185" stroke-width="1.2"/>
   <text x="807" y="98" fill="#fda4af" font-size="11" font-weight="bold" text-anchor="middle">webcrack</text>
-  <text x="807" y="114" fill="#fecdd3" font-size="9" text-anchor="middle">0 / 23 leaks</text>
+  <text x="807" y="114" fill="#fecdd3" font-size="9" text-anchor="middle">0 / 25 leaks</text>
   <text x="807" y="128" fill="#fb7185" font-size="8.5" text-anchor="middle">BLOCKED</text>
 
   <rect x="734" y="164" width="146" height="62" rx="8" fill="#1f1224" stroke="#fb7185" stroke-width="1.2"/>
@@ -198,8 +198,8 @@
 
   <rect x="734" y="250" width="146" height="72" rx="8" fill="#1f1224" stroke="#f43f5e" stroke-width="1.4"/>
   <text x="807" y="270" fill="#fda4af" font-size="11" font-weight="bold" text-anchor="middle">morluto/rea</text>
-  <text x="807" y="286" fill="#fecdd3" font-size="9" text-anchor="middle">4,199 unknowns</text>
-  <text x="807" y="299" fill="#fecdd3" font-size="8.5" text-anchor="middle">14.9 MB (454x budget)</text>
+  <text x="807" y="286" fill="#fecdd3" font-size="9" text-anchor="middle">4,355 unknowns</text>
+  <text x="807" y="299" fill="#fecdd3" font-size="8.5" text-anchor="middle">15.5 MB (474x budget)</text>
   <text x="807" y="313" fill="#fb7185" font-size="8.5" text-anchor="middle">0 secrets recovered</text>
 
   <!-- Bouncing attacker laser beams -->

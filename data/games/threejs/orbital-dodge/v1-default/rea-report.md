@@ -17,18 +17,18 @@ npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbit
 npx -y rea-agents@latest analyze-javascript-application data/games/threejs/orbital-dodge/v1-default/baseline --json --no-retain
 ```
 
-| `morluto/rea` Metric | Baseline (`5 742 B`) | Fogger v2 (`59 622 B`) | Multiplier / Effect |
+| `morluto/rea` Metric | Baseline (`5 742 B`) | Fogger v2 + Float MBA (`61 792 B`) | Multiplier / Effect |
 | :--- | ---: | ---: | :--- |
-| `visited_ast_nodes` | `1 693` | `9 874` | **5.83x** |
-| `semantic_unknowns` (total) | `999` | `4 199` | **4.20x** |
-| `call-flow` unknowns | `69` | `268` | **3.88x** |
-| `data-flow` unknowns | `770` | `2 896` | **3.76x** |
-| `object-flow` unknowns | `159` | `1 034` | **6.50x** |
-| `closure` retained relations | `84` | `702` | **8.36x** |
-| Complete Evidence JSON size | `2.77 MB` (`~922k` tokens) | `14.90 MB` (`~4.97M` tokens) | **5.39x** *(454x over REA's 32 KB agent budget)* |
-| Secret / symbol leaks in full 14.9 MB Evidence | — | **0** (`ORB_V1_SEAL`, alphabet, GLSL, symbol/property names) | Blocked |
+| `visited_ast_nodes` | `1 693` | `10 248` | **6.05x** |
+| `semantic_unknowns` (total) | `999` | `4 355` | **4.36x** |
+| `call-flow` unknowns | `69` | `286` | **4.14x** |
+| `data-flow` unknowns | `770` | `2 996` | **3.89x** |
+| `object-flow` unknowns | `159` | `1 072` | **6.74x** |
+| `closure` retained relations | `84` | `729` | **8.68x** |
+| Complete Evidence JSON size | `2.77 MB` (`~922k` tokens) | `15.52 MB` (`~5.17M` tokens) | **5.61x** *(474x over REA's 32 KB agent budget)* |
+| Secret / float / symbol leaks (`0 / 25` markers) | — | **0** (`ORB_V1_SEAL`, alphabet, GLSL, `1.65`/`1.8` floats, symbols) | Blocked |
 
-*(Updated 2026-12-21 with IEEE-754 Float MBA: `obfuscated` = `61 792 B`, `semantic_unknowns` = **`4 355`** (`4.36x` vs baseline), complete Evidence = **`15.52 MB`** (`~5.17M` tokens, `474x` budget), and caller-side float guard `1.65` eliminated — `0 / 25` leaked markers.)*
+*(Evidence SHA-256: `obfuscated` = `19e0ff90387a9128b062b03327cd19e34b38bf9a2fa81bf31443878ab261a5a0`, `baseline` = `971bd2b8b20676546785078a05c2b869ffa9cbd5647d639f3d584799e4692df9`.)*
 
 ---
 
