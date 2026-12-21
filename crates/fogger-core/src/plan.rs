@@ -1,6 +1,6 @@
 use crate::FoggerError;
 use crate::config::FoggerConfig;
-use fogger_protocol::{ExecutionPlan, PROTOCOL_VERSION, Tier};
+use fogger_protocol::{ExecutionPlan, PROTOCOL_VERSION, PassTuning, Tier};
 use globset::Glob;
 use std::collections::BTreeMap;
 
@@ -70,6 +70,14 @@ pub fn build_execution_plan(
     toml_content: &str,
     seed_override: Option<&str>,
 ) -> Result<ExecutionPlan, FoggerError> {
+    build_execution_plan_with_tuning(toml_content, seed_override, None)
+}
+
+pub fn build_execution_plan_with_tuning(
+    toml_content: &str,
+    seed_override: Option<&str>,
+    tuning_override: Option<PassTuning>,
+) -> Result<ExecutionPlan, FoggerError> {
     let cfg = parse_config(toml_content)?;
     let build_seed = match seed_override.or(cfg.seed.as_deref()) {
         Some(raw) => validate_seed(raw)?,
@@ -89,6 +97,7 @@ pub fn build_execution_plan(
 
     let passes_by_tier = default_passes_for_language(&cfg.language);
     let mba_templates = fogger_mba::synthesize_mba_templates(&build_seed);
+    let tuning = tuning_override.unwrap_or(cfg.tuning).clamped();
 
     Ok(ExecutionPlan {
         version: PROTOCOL_VERSION,
@@ -100,6 +109,7 @@ pub fn build_execution_plan(
         vm_fallback: cfg.js.vm_fallback,
         mangle_properties: cfg.js.mangle_properties,
         mba_templates,
+        tuning,
         passes_by_tier,
         symbol_map_path: cfg.symbol_map_path,
     })

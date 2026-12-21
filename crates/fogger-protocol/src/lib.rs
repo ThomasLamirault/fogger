@@ -63,6 +63,53 @@ pub struct MbaTemplate {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassTuning {
+    #[serde(default = "default_mba_nonlinear_pct")]
+    pub mba_nonlinear_pct: u8,
+    #[serde(default = "default_cff_decoy_states")]
+    pub cff_decoy_states: u8,
+    #[serde(default = "default_opaque_density_pct")]
+    pub opaque_density_pct: u8,
+    #[serde(default = "default_vm_padding_max")]
+    pub vm_padding_max: u8,
+}
+
+fn default_mba_nonlinear_pct() -> u8 {
+    35
+}
+fn default_cff_decoy_states() -> u8 {
+    1
+}
+fn default_opaque_density_pct() -> u8 {
+    100
+}
+fn default_vm_padding_max() -> u8 {
+    16
+}
+
+impl Default for PassTuning {
+    fn default() -> Self {
+        Self {
+            mba_nonlinear_pct: default_mba_nonlinear_pct(),
+            cff_decoy_states: default_cff_decoy_states(),
+            opaque_density_pct: default_opaque_density_pct(),
+            vm_padding_max: default_vm_padding_max(),
+        }
+    }
+}
+
+impl PassTuning {
+    pub fn clamped(self) -> Self {
+        Self {
+            mba_nonlinear_pct: self.mba_nonlinear_pct.min(100),
+            cff_decoy_states: self.cff_decoy_states.min(8),
+            opaque_density_pct: self.opaque_density_pct.min(100),
+            vm_padding_max: self.vm_padding_max.clamp(4, 64),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionPlan {
     pub version: u32,
     pub language: String,
@@ -75,6 +122,8 @@ pub struct ExecutionPlan {
     pub mangle_properties: Vec<String>,
     #[serde(default)]
     pub mba_templates: Vec<MbaTemplate>,
+    #[serde(default)]
+    pub tuning: PassTuning,
     pub passes_by_tier: BTreeMap<Tier, Vec<String>>,
     pub symbol_map_path: Option<String>,
 }

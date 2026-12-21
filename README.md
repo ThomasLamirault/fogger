@@ -75,7 +75,7 @@ export default defineConfig({
 
 `vite-plugin-fogger` isolates `three` into a `vendor-three` chunk, transforms only your game code, logs the active `Build Seed`, and writes `.fogger/build-report.json` + `.fogger/symbol-map.json` **outside `dist/`**.
 
-### 3. Standalone CLI
+### 3. Standalone CLI & Adversarial Pass Tuning
 
 ```bash
 # Inspect the resolved Execution Plan
@@ -87,7 +87,12 @@ export default defineConfig({
   --input src \
   --output dist \
   --seed 00112233445566778899aabbccddeeff
+
+# Auto-tune [tuning] knobs (Acoda-style evolutionary Pareto search under size & 60 FPS budgets)
+npm run tune:threejs --workspace=benchmarks -- --generations 3 --max-bytes 110000 --with-rea --with-fps
 ```
+
+Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff_decoy_states`, `opaque_density_pct`, `vm_padding_max`) to lock in the optimal resistance/FPS tradeoff.
 
 ---
 
@@ -134,6 +139,7 @@ Benchmarked on our Three.js testbed [`examples/games/threejs/orbital-dodge`](./e
 | [`synchrony`](https://github.com/relative/synchrony) | Deterministic Deobfuscation | `96 017 B` | **0 / 25** plaintext markers (`shifted = 0 arrays = 0`) | Blocked |
 | [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | Assisted Reverse-Engineering (static CLI) | `24.36 MB` evidence (`~8.51M` tokens) | **`8 062` semantic unknowns** (`8.07x` vs baseline `999`, **`780x`** agent budget), **0** leaks | Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
 | Clean-Room AI Evaluator (Round 2) | Assisted Reverse-Engineering (blind static) | — | **0 secrets / 0 formulas / 0 GLSL lines recovered** across C1–C4 | Secrets Blocked ([`rea-report.md`](./data/games/threejs/orbital-dodge/v1-default/rea-report.md)) |
+| **Adversarial Tuner Winner** (`--max-bytes 110000`) | Acoda-style Pareto optimization (`[tuning]`) | `94 351 B` chunk (`29.13 MB` REA) | **`9 650` REA unknowns** (`9.66x`, **`932x`** agent budget), **`+0.003 ms/frame`** WebGL delta, **0** leaks | Verified ([`tuning-report.json`](./data/games/threejs/orbital-dodge/v1-default/tuning-report.json)) |
 
 > **Alpha Caveat:** Passing `webcrack` and `synchrony` confirms resistance against automated structural deobfuscators, not against determined dynamic/AI reverse-engineering (`morluto/rea`, runtime debugging, or VM tracing). Re-run the corpus with `npm run bench:threejs --workspace=benchmarks` and the Playwright WebGL/FPS check with `npm run bench:fps --workspace=benchmarks` (after `npx playwright install chromium`).
 

@@ -7,7 +7,14 @@ import { getEffectiveTier, type TierMap } from "../directives.js";
 import { type SeededPrng } from "../prng.js";
 import { runMbaConstantsPass } from "./mba-constants.js";
 import { runOpaquePredicatesPass } from "./opaque-predicates.js";
-import type { MbaTemplate, SymbolEntry, Tier, VmFallback } from "../types.js";
+import {
+  DEFAULT_PASS_TUNING,
+  type MbaTemplate,
+  type PassTuning,
+  type SymbolEntry,
+  type Tier,
+  type VmFallback,
+} from "../types.js";
 
 export class VmUnsupportedError extends Error {
   constructor(message: string) {
@@ -1218,7 +1225,8 @@ function buildAndEncryptUnifiedContainer(
   xorInit: number,
   stride: number,
   enc: VmEncodingConfig,
-  prng: SeededPrng
+  prng: SeededPrng,
+  vmPaddingMax: number
 ): string {
   // 1. Deduplicate and shuffle the shared constant pool across all merged functions
   const uniqueConsts: ConstValue[] = [];
@@ -1241,8 +1249,9 @@ function buildAndEncryptUnifiedContainer(
   // 2. Concatenate functions in shuffled order with random padding, relocating jumps & masking opcodes at global PC
   const placementOrder = prng.shuffle(items);
   const mergedCode: number[] = [];
+  const padMax = Math.max(4, Math.min(64, Math.floor(vmPaddingMax)));
   const pushPad = () => {
-    const padLen = prng.int(4, 16);
+    const padLen = prng.int(4, padMax);
     for (let i = 0; i < padLen; i++) mergedCode.push(prng.int(0, 255));
   };
 
@@ -1357,7 +1366,8 @@ function buildVmInterpreterAst(
   enc: VmEncodingConfig,
   prng: SeededPrng,
   outerProtectedIds: Set<string>,
-  mbaTemplates: readonly MbaTemplate[]
+  mbaTemplates: readonly MbaTemplate[],
+  tuning: PassTuning
 ): t.Statement[] {
   // Randomize every interpreter-internal variable name so no static VM signature exists
   const pTok = prng.ident("_0x");
@@ -1701,8 +1711,8 @@ function buildVmInterpreterAst(
   const vmAst = parse(code, { sourceType: "module" });
   const vmTierMap: TierMap = { fileTier: "standard", nodeTiers: new WeakMap() };
   const vmProtected = new Set<string>();
-  runMbaConstantsPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]), mbaTemplates);
-  runOpaquePredicatesPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]));
+  runMbaConstantsPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]), mbaTemplates, tuning);
+  runOpaquePredicatesPass(vmAst, vmTierMap, prng, vmProtected, new Set(["standard"]), undefined, tuning);
   for (const id of vmProtected) {
     outerProtectedIds.add(id);
   }
@@ -1724,7 +1734,8 @@ export function runVmBytecodePass(
   vmFallback: VmFallback,
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>,
-  mbaTemplates: readonly MbaTemplate[] = []
+  mbaTemplates: readonly MbaTemplate[] = [],
+  tuning: PassTuning = DEFAULT_PASS_TUNING
 ): VmPassResult {
   if (targetTiers.size === 0) {
     return {
@@ -1852,7 +1863,8 @@ export function runVmBytecodePass(
       xorInit,
       stride,
       enc,
-      prng
+      prng,
+      tuning.vm_padding_max
     );
 
     for (const { path, fnName, fnToken, compiled } of compiledItems) {
@@ -1907,7 +1919,8 @@ export function runVmBytecodePass(
       enc,
       prng,
       protectedIds,
-      mbaTemplates
+      mbaTemplates,
+      tuning
     );
     insertRuntimeStatements(ast, vmRuntime, tierMap);
   }

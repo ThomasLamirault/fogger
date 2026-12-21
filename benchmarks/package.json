@@ -8,7 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "bench:threejs": "tsc -p tsconfig.json && node dist/run-threejs-bench.js",
-    "bench:fps": "tsc -p tsconfig.json && node dist/bench-fps.js"
+    "bench:fps": "tsc -p tsconfig.json && node dist/bench-fps.js",
+    "tune:threejs": "tsc -p tsconfig.json && node dist/tune-adversarial.js"
   },
   "dependencies": {
     "@fogger/js": "*",

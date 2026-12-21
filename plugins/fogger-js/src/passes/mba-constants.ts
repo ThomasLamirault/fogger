@@ -5,7 +5,7 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
-import type { MbaExpr, MbaTemplate, Tier } from "../types.js";
+import { DEFAULT_PASS_TUNING, type MbaExpr, type MbaTemplate, type PassTuning, type Tier } from "../types.js";
 
 function rotl32(v: number, r: number): number {
   return ((v << r) | (v >>> (32 - r))) >>> 0;
@@ -75,7 +75,8 @@ export function runMbaConstantsPass(
   prng: SeededPrng,
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>,
-  mbaTemplates: readonly MbaTemplate[] = []
+  mbaTemplates: readonly MbaTemplate[] = [],
+  tuning: PassTuning = DEFAULT_PASS_TUNING
 ): { encodedConstants: number; encodedFloats: number } {
   const keyArrIdent = prng.ident("_$k");
   // Slots 0..2: small positive keys for MBA arithmetic identities
@@ -126,7 +127,8 @@ export function runMbaConstantsPass(
       if (!isPure(left) || !isPure(right)) return;
 
       if (xorTemplates.length > 0) {
-        const pool = xorNonlinear.length > 0 && prng.int(0, 2) !== 0 ? xorNonlinear : xorTemplates;
+        const useNl = xorNonlinear.length > 0 && prng.int(0, 99) < tuning.mba_nonlinear_pct;
+        const pool = useNl ? xorNonlinear : xorTemplates;
         const tpl = pool[prng.int(0, pool.length - 1)];
         const makeOperand = (n: t.Identifier | t.NumericLiteral) => (): t.Expression => {
           const cloned = track(t.cloneNode(n));
@@ -248,7 +250,8 @@ export function runMbaConstantsPass(
       // Prefer Rust `egg` E-Graph synthesized MBA templates (mix of non-linear + multi-layer linear)
       if (constTemplates.length > 0) {
         const useNonlinear =
-          constNonlinear.length > 0 && (constLinear.length === 0 || prng.int(0, 2) === 0);
+          constNonlinear.length > 0 &&
+          (constLinear.length === 0 || prng.int(0, 99) < tuning.mba_nonlinear_pct);
         const pool = useNonlinear ? constNonlinear : constLinear;
         const tpl = pool[prng.int(0, pool.length - 1)];
 

@@ -14,7 +14,13 @@ import { runCffPass } from "./passes/cff.js";
 import { runVmBytecodePass } from "./passes/vm-bytecode.js";
 import { runManglePropertiesPass } from "./passes/mangle-properties.js";
 import { runManglePass } from "./passes/mangle.js";
-import type { ExecutionPlan, SymbolEntry, Tier, TransformResult } from "./types.js";
+import {
+  DEFAULT_PASS_TUNING,
+  type ExecutionPlan,
+  type SymbolEntry,
+  type Tier,
+  type TransformResult,
+} from "./types.js";
 
 const ALL_TIERS: Tier[] = ["skip", "hot", "standard", "critical"];
 
@@ -102,6 +108,7 @@ export function transformModule(
   let vmFallbackNodes = new WeakSet<t.Node>();
 
   const passSequence = orderedPassNames(plan);
+  const tuning = plan.tuning ?? DEFAULT_PASS_TUNING;
   let ranOpaque = false;
   let ranCff = false;
 
@@ -129,7 +136,8 @@ export function transformModule(
         prng,
         protectedIds,
         targetTiers,
-        plan.mba_templates ?? []
+        plan.mba_templates ?? [],
+        tuning
       );
     } else if (passName === "vm-bytecode") {
       const vmRes = runVmBytecodePass(
@@ -140,26 +148,27 @@ export function transformModule(
         plan.vm_fallback,
         protectedIds,
         targetTiers,
-        plan.mba_templates ?? []
+        plan.mba_templates ?? [],
+        tuning
       );
       virtualizedFunctions += vmRes.virtualizedFunctions;
       vmFallbackNodes = vmRes.fallbackNodes;
       symbolMap.push(...vmRes.symbols);
       warnings.push(...vmRes.warnings);
     } else if (passName === "opaque-predicates") {
-      runOpaquePredicatesPass(ast, tierMap, prng, protectedIds, targetTiers, vmFallbackNodes);
+      runOpaquePredicatesPass(ast, tierMap, prng, protectedIds, targetTiers, vmFallbackNodes, tuning);
       ranOpaque = true;
     } else if (passName === "cff-light" || passName === "cff-heavy") {
-      runCffPass(ast, tierMap, prng, protectedIds, targetTiers, vmFallbackNodes);
+      runCffPass(ast, tierMap, prng, protectedIds, targetTiers, vmFallbackNodes, tuning);
       ranCff = true;
     } else if (passName === "mangle") {
       // Ensure VM AST fallback functions receive heavy opaque + CFF even if `standard` had none
       if (warnings.length > 0) {
         if (!ranOpaque) {
-          runOpaquePredicatesPass(ast, tierMap, prng, protectedIds, new Set(), vmFallbackNodes);
+          runOpaquePredicatesPass(ast, tierMap, prng, protectedIds, new Set(), vmFallbackNodes, tuning);
         }
         if (!ranCff) {
-          runCffPass(ast, tierMap, prng, protectedIds, new Set(), vmFallbackNodes);
+          runCffPass(ast, tierMap, prng, protectedIds, new Set(), vmFallbackNodes, tuning);
         }
       }
       symbolMap.push(...runManglePass(ast, filename, tierMap, prng, protectedIds, targetTiers));
@@ -267,4 +276,78 @@ export function mangleChunk(
 
   const output = generate(ast, { compact: true, comments: false }).code;
   return { code: output, symbol_map: symbolMap };
+}
+
+export interface ChunkComplexityMetrics {
+  bytes: number;
+  ast_nodes: number;
+  branch_edges: number;
+  bitwise_arithmetic_ops: number;
+  nonlinear_imul_calls: number;
+  switch_cases: number;
+  static_resistance_score: number;
+}
+
+const BIT_ARITH_OPS = new Set(["^", "&", "|", "+", "-", "*", "<<", ">>", ">>>"]);
+
+/**
+ * Computes deterministic static AST complexity metrics on an obfuscated JS chunk.
+ * Acts as a fast, zero-network surrogate aligned with `morluto/rea`'s static graph explosion
+ * for adversarial multi-objective pass tuning (Acoda-style).
+ */
+export function analyzeChunkComplexity(code: string): ChunkComplexityMetrics {
+  const ast = parse(code, { sourceType: "module" });
+  let astNodes = 0;
+  let branchEdges = 0;
+  let bitwiseArithOps = 0;
+  let nonlinearImulCalls = 0;
+  let switchCases = 0;
+
+  traverse(ast, {
+    enter(path) {
+      astNodes++;
+      const node = path.node;
+      if (t.isSwitchCase(node)) {
+        switchCases++;
+        branchEdges++;
+      } else if (
+        t.isIfStatement(node) ||
+        t.isConditionalExpression(node) ||
+        t.isLogicalExpression(node) ||
+        t.isWhileStatement(node) ||
+        t.isForStatement(node)
+      ) {
+        branchEdges++;
+      } else if (t.isBinaryExpression(node) && BIT_ARITH_OPS.has(node.operator)) {
+        bitwiseArithOps++;
+      } else if (t.isUnaryExpression(node) && node.operator === "~") {
+        bitwiseArithOps++;
+      } else if (
+        t.isCallExpression(node) &&
+        t.isMemberExpression(node.callee) &&
+        t.isIdentifier(node.callee.object, { name: "Math" }) &&
+        t.isIdentifier(node.callee.property, { name: "imul" })
+      ) {
+        nonlinearImulCalls++;
+      }
+    },
+  });
+
+  // Composite static resistance score weighting AST graph size, CFG branch fan-out,
+  // non-linear degree-2 MBA density, and bitwise/arithmetic operator density.
+  const score =
+    astNodes * 0.004 +
+    branchEdges * 0.08 +
+    nonlinearImulCalls * 0.14 +
+    bitwiseArithOps * 0.006;
+
+  return {
+    bytes: Buffer.byteLength(code, "utf8"),
+    ast_nodes: astNodes,
+    branch_edges: branchEdges,
+    bitwise_arithmetic_ops: bitwiseArithOps,
+    nonlinear_imul_calls: nonlinearImulCalls,
+    switch_cases: switchCases,
+    static_resistance_score: Number(score.toFixed(2)),
+  };
 }

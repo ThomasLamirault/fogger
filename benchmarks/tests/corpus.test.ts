@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runThreejsBenchmark } from "../src/run-threejs-bench.js";
+import { runAdversarialTuner } from "../src/tune-adversarial.js";
 
 describe("benchmarks Seam 5 (Evaluation Corpus runner)", () => {
   it("generates metrics.json, game-only chunks, webcrack/synchrony outputs, and rea templates with zero secret leaks", async () => {
@@ -38,4 +39,20 @@ describe("benchmarks Seam 5 (Evaluation Corpus runner)", () => {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   }, 30000);
+
+  it("runs Acoda-style adversarial tuner to find a zero-leak Pareto-optimal [tuning] within chunk budget", async () => {
+    const report = await runAdversarialTuner({
+      maxChunkBytes: 105_000,
+      generations: 2,
+      reportPath: null,
+    });
+
+    expect(report.evaluations).toBeGreaterThanOrEqual(6);
+    expect(report.winner.leaked_markers).toEqual([]);
+    expect(report.winner.within_size_budget).toBe(true);
+    expect(report.winner.fitness).toBeGreaterThanOrEqual(report.default_candidate.fitness);
+    expect(report.pareto_frontier.length).toBeGreaterThanOrEqual(2);
+    expect(report.recommended_toml).toContain("[tuning]");
+    expect(report.recommended_toml).toContain("mba_nonlinear_pct =");
+  }, 60000);
 });

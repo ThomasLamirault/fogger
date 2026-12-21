@@ -2,12 +2,12 @@ import * as t from "@babel/types";
 import { traverse } from "../babel-compat.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
-import type { Tier } from "../types.js";
+import { DEFAULT_PASS_TUNING, type PassTuning, type Tier } from "../types.js";
 
 /**
  * Hardened Control Flow Flattening (CFF):
  * Rewrites top-level sequential statements into a shuffled switch-dispatch state machine
- * with XOR-delta state transitions (`state ^= cur ^ next`) and decoy states.
+ * with XOR-delta state transitions (`state ^= cur ^ next`) and tunable decoy states.
  */
 export function runCffPass(
   ast: t.File,
@@ -15,7 +15,8 @@ export function runCffPass(
   prng: SeededPrng,
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>,
-  extraHeavyFunctions?: WeakSet<t.Node>
+  extraHeavyFunctions?: WeakSet<t.Node>,
+  tuning: PassTuning = DEFAULT_PASS_TUNING
 ): { flattenedFunctions: number } {
   let flattenedFunctions = 0;
 
@@ -109,7 +110,8 @@ export function runCffPass(
         return t.switchCase(t.numericLiteral(curState), consequent);
       });
 
-      const decoyCount = isHeavy ? 3 : 1;
+      const baseDecoys = Math.max(0, Math.min(8, Math.floor(tuning.cff_decoy_states)));
+      const decoyCount = isHeavy ? Math.max(3, baseDecoys) : baseDecoys;
       for (let d = 0; d < decoyCount; d++) {
         const decoyId = allocState();
         const target = stateIds[prng.int(0, stateIds.length - 1)];

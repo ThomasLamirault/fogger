@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const GAME_ROOT = path.join(REPO_ROOT, "examples/games/threejs/orbital-dodge");
 
-interface FrameBenchResult {
+export interface FrameBenchResult {
   avgFrameMs: number;
   score: number;
   signature: string;
@@ -51,7 +51,7 @@ function serveDir(dir: string): Promise<{ url: string; close: () => Promise<void
   });
 }
 
-async function measureBuild(distDir: string, frames = 120): Promise<FrameBenchResult> {
+export async function measureBuild(distDir: string, frames = 120): Promise<FrameBenchResult> {
   const srv = await serveDir(distDir);
   const browser = await chromium.launch({
     headless: true,
@@ -142,7 +142,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

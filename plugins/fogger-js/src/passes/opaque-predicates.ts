@@ -4,7 +4,7 @@ import { traverse } from "../babel-compat.js";
 import { insertRuntimeStatements } from "../ast-helpers.js";
 import { getEffectiveTier, type TierMap } from "../directives.js";
 import type { SeededPrng } from "../prng.js";
-import type { Tier } from "../types.js";
+import { DEFAULT_PASS_TUNING, type PassTuning, type Tier } from "../types.js";
 
 /**
  * Injects polymorphic number-theoretic always-true opaque predicates backed by a runtime integer:
@@ -19,7 +19,8 @@ export function runOpaquePredicatesPass(
   prng: SeededPrng,
   protectedIds: Set<string>,
   targetTiers: ReadonlySet<Tier>,
-  extraTargetFunctions?: WeakSet<t.Node>
+  extraTargetFunctions?: WeakSet<t.Node>,
+  tuning: PassTuning = DEFAULT_PASS_TUNING
 ): { injectedPredicates: number } {
   const seedVarIdent = prng.ident("_$p");
   let injected = 0;
@@ -67,6 +68,9 @@ export function runOpaquePredicatesPass(
       }
 
       visited.add(path.node);
+      if (!isFallbackFn && prng.int(0, 99) >= tuning.opaque_density_pct) {
+        return;
+      }
       path.node.test = t.logicalExpression("&&", makeAlwaysTrueExpr(), path.node.test);
       injected++;
     },

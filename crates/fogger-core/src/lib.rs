@@ -6,7 +6,9 @@ pub mod runner;
 use thiserror::Error;
 
 pub use config::{FoggerConfig, JsConfig, PluginConfig};
-pub use plan::{build_execution_plan, parse_config, resolve_file_tier};
+pub use plan::{
+    build_execution_plan, build_execution_plan_with_tuning, parse_config, resolve_file_tier,
+};
 pub use plugin::{read_plugin_env, resolve_plugin_command};
 pub use runner::{BuildOptions, PluginWorker, run_build, write_private_artifacts};
 

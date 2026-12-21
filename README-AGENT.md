@@ -15,7 +15,7 @@ Concise operational reference for agents working in this repo. Look up exact scr
 2. **Cross-language build order**: Always build the Rust binary and `fogger-js` before running downstream integration tests or benchmarks:
    - `cargo build -p fogger-cli` → produces `target/debug/fogger` (required by `vite-plugin-fogger`, `orbital-dodge` tests, and `benchmarks`).
    - `npm run build:js` → produces `plugins/fogger-js/dist/worker.js` and `plugins/vite-plugin-fogger/dist/` (required by `fogger-cli`'s E2E test and Vite builds).
-3. **Protocol parity**: `crates/fogger-protocol/src/lib.rs` and `plugins/fogger-js/src/types.ts` define the same JSON/NDJSON contract (`ExecutionPlan`, `MbaTemplate`, `MbaExpr`, `WorkerRequest`, `WorkerResponse`, `SymbolEntry`, `FileMetrics`). Update both in the same change.
+3. **Protocol parity**: `crates/fogger-protocol/src/lib.rs` and `plugins/fogger-js/src/types.ts` define the same JSON/NDJSON contract (`ExecutionPlan`, `MbaTemplate`, `MbaExpr`, `PassTuning`, `WorkerRequest`, `WorkerResponse`, `SymbolEntry`, `FileMetrics`). Update both in the same change.
 4. **Execution Plan authority**: `crates/fogger-core/src/plan.rs` (`default_passes_for_language`) is the single authority for `passes_by_tier` and pass order (`glsl-protect` precedes `string-encrypt` so compacted GLSL enters string encryption). `plugins/fogger-js/src/index.ts` executes passes strictly in that order.
 
 ## Language Plugin Invariants (`fogger-js` & `vite-plugin-fogger`)
@@ -36,7 +36,7 @@ Test behavior through these 5 public seams rather than internal helpers:
 2. **Seam 2 (`plugins/fogger-js`)**: `transformModule(code, filename, plan, tier)` (semantic equivalence via native ESM `data:` import across all 4 Tiers, GLSL `#include`/uniform retention, VM bytecode + checksum tamper failure, strict vs `ast` fallback) and `worker.ts` NDJSON stdio protocol.
 3. **Seam 3 (`plugins/vite-plugin-fogger`)**: Real `vite.build()` verifying single `fogger plan`, `vendor-three` isolation, `@fogger:hot` Directive survival in `.ts`, MBA/VM survival, and `.fogger/symbol-map.json` kept out of `dist/`.
 4. **Seam 4 (`examples/games/threejs/orbital-dodge`)**: Deterministic functional equivalence on the 3 `critical` targets + 120 simulation ticks + GLSL shaders (`vitest`), plus optional headless WebGL/FPS delta (`benchmarks/src/bench-fps.ts`).
-5. **Seam 5 (`benchmarks`)**: `runThreejsBenchmark` verifying corpus layout, absence of `vendor-three` in `data/`, and zero plaintext secret leaks after `webcrack` and `synchrony`.
+5. **Seam 5 (`benchmarks`)**: `runThreejsBenchmark` verifying corpus layout, absence of `vendor-three` in `data/`, and zero plaintext secret leaks after `webcrack` and `synchrony`; plus `runAdversarialTuner` (`benchmarks/src/tune-adversarial.ts`) verifying Acoda-style evolutionary `[tuning]` optimization via `FOGGER_TUNING_JSON` → `fogger plan --tuning-json` and `analyzeChunkComplexity`.
 
 A change is complete when every command below exits 0:
 

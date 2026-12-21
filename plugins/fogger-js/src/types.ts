@@ -20,6 +20,20 @@ export interface MbaTemplate {
   expr: MbaExpr;
 }
 
+export interface PassTuning {
+  mba_nonlinear_pct: number;
+  cff_decoy_states: number;
+  opaque_density_pct: number;
+  vm_padding_max: number;
+}
+
+export const DEFAULT_PASS_TUNING: PassTuning = {
+  mba_nonlinear_pct: 35,
+  cff_decoy_states: 1,
+  opaque_density_pct: 100,
+  vm_padding_max: 16,
+};
+
 export interface ExecutionPlan {
   version: number;
   language: string;
@@ -30,6 +44,7 @@ export interface ExecutionPlan {
   vm_fallback: VmFallback;
   mangle_properties?: string[];
   mba_templates?: MbaTemplate[];
+  tuning?: PassTuning;
   passes_by_tier: Record<Tier, string[]>;
   symbol_map_path: string | null;
 }

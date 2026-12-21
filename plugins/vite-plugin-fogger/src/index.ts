@@ -144,6 +144,9 @@ export function foggerVitePlugin(options: FoggerViteOptions = {}): Plugin[] {
       if (options.seed) {
         args.push("--seed", options.seed);
       }
+      if (process.env.FOGGER_TUNING_JSON) {
+        args.push("--tuning-json", process.env.FOGGER_TUNING_JSON);
+      }
 
       const stdout = execFileSync(foggerBin, args, {
         encoding: "utf8",

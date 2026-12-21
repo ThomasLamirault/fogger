@@ -46,6 +46,25 @@ fn builds_canonical_execution_plan_from_toml_and_resolves_tiers() {
         plan.mba_templates.iter().any(|t| t.nonlinear),
         "expected non-linear degree-2 MBA templates in ExecutionPlan"
     );
+    assert_eq!(plan.tuning.mba_nonlinear_pct, 35);
+    assert_eq!(plan.tuning.cff_decoy_states, 1);
+    assert_eq!(plan.tuning.opaque_density_pct, 100);
+    assert_eq!(plan.tuning.vm_padding_max, 16);
+
+    // Custom [tuning] in fogger.toml is parsed and clamped cleanly
+    let tuned_cfg = r#"
+language = "js"
+[tuning]
+mba_nonlinear_pct = 250
+cff_decoy_states = 12
+opaque_density_pct = 60
+vm_padding_max = 128
+"#;
+    let tuned_plan = build_execution_plan(tuned_cfg, Some("0123456789abcdef")).unwrap();
+    assert_eq!(tuned_plan.tuning.mba_nonlinear_pct, 100);
+    assert_eq!(tuned_plan.tuning.cff_decoy_states, 8);
+    assert_eq!(tuned_plan.tuning.opaque_density_pct, 60);
+    assert_eq!(tuned_plan.tuning.vm_padding_max, 64);
 
     assert_eq!(
         resolve_file_tier(&plan, "src/render/loop.ts").unwrap(),

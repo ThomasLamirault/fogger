@@ -1,7 +1,9 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use fogger_core::{BuildOptions, build_execution_plan, run_build, write_private_artifacts};
-use fogger_protocol::{BuildReport, ExecutionPlan, SymbolEntry};
+use fogger_core::{
+    BuildOptions, build_execution_plan_with_tuning, run_build, write_private_artifacts,
+};
+use fogger_protocol::{BuildReport, ExecutionPlan, PassTuning, SymbolEntry};
 use serde::Deserialize;
 use std::fs;
 use std::io::{self, Read};
@@ -22,6 +24,8 @@ enum Commands {
         config: PathBuf,
         #[arg(long)]
         seed: Option<String>,
+        #[arg(long)]
+        tuning_json: Option<String>,
     },
     /// Obfuscate a source directory using the configured Language Plugin worker
     Build {
@@ -53,9 +57,17 @@ struct RecordPayload {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Plan { config, seed } => {
+        Commands::Plan {
+            config,
+            seed,
+            tuning_json,
+        } => {
             let content = fs::read_to_string(&config)?;
-            let plan = build_execution_plan(&content, seed.as_deref())?;
+            let tuning_override: Option<PassTuning> = match tuning_json {
+                Some(raw) => Some(serde_json::from_str(&raw)?),
+                None => None,
+            };
+            let plan = build_execution_plan_with_tuning(&content, seed.as_deref(), tuning_override)?;
             println!("{}", serde_json::to_string_pretty(&plan)?);
         }
         Commands::Build {
