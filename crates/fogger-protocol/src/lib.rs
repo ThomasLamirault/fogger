@@ -118,6 +118,34 @@ impl PassTuning {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CppOptions {
+    #[serde(default = "default_cpp_keep_exports")]
+    pub keep_exports: Vec<String>,
+    #[serde(default = "default_true")]
+    pub mangle_internal_names: bool,
+    #[serde(default = "default_true")]
+    pub strip_symbols: bool,
+}
+
+fn default_cpp_keep_exports() -> Vec<String> {
+    vec!["*_library_init".to_string()]
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for CppOptions {
+    fn default() -> Self {
+        Self {
+            keep_exports: default_cpp_keep_exports(),
+            mangle_internal_names: true,
+            strip_symbols: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionPlan {
     pub version: u32,
     pub language: String,
@@ -134,6 +162,8 @@ pub struct ExecutionPlan {
     pub mba_templates: Vec<MbaTemplate>,
     #[serde(default)]
     pub tuning: PassTuning,
+    #[serde(default)]
+    pub cpp: CppOptions,
     pub passes_by_tier: BTreeMap<Tier, Vec<String>>,
     pub symbol_map_path: Option<String>,
 }

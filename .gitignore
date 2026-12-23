@@ -11,6 +11,14 @@ node_modules/
 
 # Local third-party RE toolchains (e.g., Ghidra headless)
 .tools/
+plugins/fogger-cpp/build/
+examples/games/godot/**/build/
+examples/games/godot/**/bin/
+examples/games/godot/**/.godot/
+*.dylib
+*.so
+*.dll
+*.o
 
 # OS / Editor
 .DS_Store

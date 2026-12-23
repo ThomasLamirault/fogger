@@ -1,0 +1,44 @@
+{
+  "game": "vault-breaker",
+  "profile": "v1-default",
+  "build_seed": "5661756c74427265616b657232303236",
+  "baseline_dylib_bytes": 36040,
+  "obfuscated_dylib_bytes": 67368,
+  "size_ratio": 1.87,
+  "equivalence": {
+    "functionalMatch": true,
+    "hotSwarmChecksum": -9.351,
+    "baselineTickUs": 0.785,
+    "obfuscatedTickUs": 0.789,
+    "deltaTickUs": 0.004,
+    "seal": "VB_VAULT_SEAL_V1-MR9QRZ82"
+  },
+  "godot_smoke": {
+    "executed": true,
+    "ok": true,
+    "swarm": 36.2065,
+    "damage": 111,
+    "drop": 0,
+    "seal": "VB_VAULT_SEAL_V1-MR9QRZ82"
+  },
+  "raw_binary_leaks": {
+    "baseline_strings_leaks": [
+      "VB_VAULT_SEAL_V1",
+      "K9X2M7Q4R8T3W6Z5"
+    ],
+    "obfuscated_strings_leaks": [],
+    "baseline_nm_internal_symbols": [
+      "compute_crit_damage_crit",
+      "roll_module_drop_crit",
+      "seal_leaderboard_entry_crit",
+      "compute_wave_shield_std",
+      "compute_wave_bonus_std",
+      "step_swarm_hot",
+      "init_swarm_hot",
+      "bind_crit_damage",
+      "bind_roll_drop",
+      "bind_seal_leaderboard"
+    ],
+    "obfuscated_nm_internal_symbols": []
+  }
+}

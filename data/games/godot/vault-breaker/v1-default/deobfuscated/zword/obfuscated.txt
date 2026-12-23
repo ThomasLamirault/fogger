@@ -1,0 +1,196 @@
+/* Zword Native ARM64 Mach-O Decompilation | Engine: zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin) */
+
+// Target: _vb_api_crit_damage
+// assumes: saves of x28, x27, x26, x25, x24, x23, x22, x21, x20, x19, x29, x30 not shown
+void vb_api_crit_damage() {
+    uint32_t local_cc;
+    uint64_t local_d8;
+    extern uint32_t g_c0b0;
+    local_d8 = 0;
+    local_cc = 0x9b0eda08;
+    __jump_indirect(((uint64_t)*(uint8_t*)((uint64_t)((g_c0b0 ^ 0x9b0eda08) * 0x589d76f1 + 0x6953c4c4) + 0x3de0) << 2) + 0x1974);
+}
+
+
+// Target: _vb_api_roll_drop
+// assumes: aapcs64 at 1 call with inferred arguments; saves of x28, x27, x26, x25, x24, x23, x22, x21, x20, x19, x29, x30 not shown
+uint64_t vb_api_roll_drop(uint32_t x0, uint32_t x1, uint32_t x2) {
+    uint32_t local_6c;
+    uint64_t local_78;
+    extern uint32_t g_c0b0, g_c0a0;
+    extern uint64_t g_c0a8, g_c0b8;
+    uint32_t v36, v38, v39;
+    flags_t v40;
+    local_78 = 0;
+    uint32_t v1 = 0xf8f906db;
+    while (true) {
+        uint32_t v2 = v1;
+        local_6c = v2;
+        uint32_t v3 = (v2 ^ g_c0b0) * 0x1c67d1f;
+        if ((int32_t)(v3 + 0x7635eda0) <= 2) {
+            if (v3 == 0x89ca1260) {
+                uint32_t v4 = g_c0a0 ^ 0x453bfb5e;
+                uint32_t v5 = g_c0a8;
+                uint32_t v6 = v4 | v5;
+                uint32_t v7 = v4 & v5;
+                uint32_t v8 = x0 * ((v6 ^ v7) - ((v7 & (v6 ^ 0xffffffff)) << 1));
+                uint32_t v9 = g_c0a8;
+                uint32_t v10 = ((((g_c0a0 ^ 0x453a7ca8) & (v9 ^ 0xffffffff)) ^ 0xffffffff) & ((v9 & (g_c0a0 ^ 0xbac58357)) ^ 0xffffffff)) ^ 0xffffffff;
+                uint32_t v11 = x1 * v10;
+                uint32_t v12 = v11 ^ g_c0a0;
+                uint32_t v13 = (v8 & v12) - ((v12 & 2) << 1);
+                uint32_t v14 = (((v11 ^ (g_c0a0 ^ 0xffffffff)) & (v8 ^ 0xffffffff)) ^ 0xffffffff) + (v12 & 2) * (v12 & 2) + v13;
+                uint32_t v15 = (x2 & (v14 ^ g_c0a0)) + (x2 & 1);
+                uint32_t v16 = g_c0a0 ^ 0x452283bc;
+                uint32_t v17 = g_c0a8;
+                uint32_t v18 = v16 | v17;
+                uint32_t v19 = v16 & v17;
+                uint32_t v20 = (((v14 ^ (g_c0a0 ^ 0xffffffff)) & (x2 ^ 0xffffffff)) ^ 0xffffffff) + (x2 & 1) * (x2 & 1) - v15;
+                uint32_t v21 = g_c0a8;
+                uint32_t v22 = (((g_c0a0 ^ 0x795516ee) & (v21 ^ 0xffffffff)) ^ 0xffffffff) & ((v21 & (g_c0a0 ^ 0x86aae911)) ^ 0xffffffff);
+                uint32_t v23 = (v20 * ((v18 ^ v19) - ((v19 & (v18 ^ 0xffffffff)) << 1))) ^ g_c0a0;
+                uint32_t v24 = (x0 & 1) * (x0 & 1);
+                uint32_t v25 = (x0 & (g_c0a0 ^ (x1 << 3))) + (x0 & 1);
+                uint64_t v26 = (((g_c0a0 ^ ((x1 << 3) ^ 0xffffffff)) & (x0 ^ 0xffffffff)) ^ 0xffffffff) + v24 - v25;
+                uint32_t v27 = ((uint64_t (*)())(g_c0b8 ^ g_c0a8))(((v23 | (v22 ^ 0xffffffff)) << 1) - (v22 ^ (v23 ^ 0xffffffff)), v26) /* arguments inferred */;
+                uint32_t v28 = g_c0a0 ^ 0x453be5a1;
+                uint32_t v29 = g_c0a8;
+                uint32_t v30 = v29 ^ 0xffffffff;
+                uint32_t v31 = g_c0a0 ^ 0xbac41a5e;
+                uint32_t v32 = v28 + v30 - (v28 | v30);
+                uint32_t v33 = v32 & (v31 + v29 + (v31 & 1) * (v31 & 1) - ((v31 | v29) + (v31 & 1)));
+                uint32_t v34 = __shift_right32(v27, ((v32 ^ (v29 & v31)) + v33) & 0x1f);
+                uint32_t v35 = v34 - ((((v34 >> 2) & 0x3fff) * 0x147b) >> 0x11) * 0x64;
+                *(uint16_t*)(sp - 0x66) = v35;
+                *(uint32_t*)(sp - 0x64) = 4;
+                v36 = (uint64_t)(uint32_t)(((v35 & 0xffff) > 0x57 ? (int32_t)x0 > 3 : __a64_cond_gt(__flags_aarch64_add_add32(0, 0))) ? 0xdbecfb7a : 0xafde3f9d);
+                v1 = local_6c ^ v36;
+            } else if (v3 != 0x89ca1261) {
+                local_78 = (local_78 + 0x69fec9d8d519e08a) ^ g_c0a8;
+                v1 = local_6c ^ 0x938e8242;
+            } else {
+                *(uint32_t*)(sp - 0x64) = *(uint16_t*)(sp - 0x66) > 0x17;
+                uint32_t v37 = g_c0a0 ^ 0x21cec961;
+                v36 = (uint64_t)(uint32_t)(((v37 + v37 * v37) & 1) == 0 ? 0xe2abbaa5 : 0xcfdcbf21);
+                v1 = local_6c ^ v36;
+            }
+            continue;
+        }
+        if ((int32_t)(v3 + 0x7635eda0) > 4) {
+            if (v3 != 0x89ca1265) return *(uint32_t*)(sp - 0x64);
+            local_78 = (local_78 - 0x2cba54bb524a619a) ^ g_c0a8;
+            v1 = local_6c ^ 0x1beefb84;
+        } else {
+            if (v3 != 0x89ca1263) {
+                *(uint32_t*)(sp - 0x64) = 2;
+                v38 = 0x5c523d63;
+                v39 = 0xbef987c6;
+                v40 = __flags_aarch64_subtract_subtract32((uint32_t)*(uint16_t*)(sp - 0x66), 0x2d);
+            } else {
+                *(uint32_t*)(sp - 0x64) = 3;
+                v38 = 0xcacb4321;
+                v39 = 0x7432c4e7;
+                v40 = __flags_aarch64_subtract_subtract32((uint32_t)*(uint16_t*)(sp - 0x66), 0x45);
+            }
+            v36 = (uint64_t)(__a64_cond_hi(v40) ? v39 : v38);
+            v1 = local_6c ^ v36;
+        }
+    }
+}
+
+
+// Target: _vb_api_seal
+// assumes: saves of x28, x27, x26, x25, x24, x23, x22, x21, x20, x19, x29, x30 not shown
+void vb_api_seal(uint32_t x0, uint32_t x1, uint32_t x2, uint64_t x3, uint64_t x4) {
+    uint32_t local_108, local_104, local_10c, local_ec;
+    uint64_t local_100, local_f8;
+    extern uint32_t g_c0b0;
+    local_100 = x4;
+    local_f8 = 0;
+    local_108 = x1;
+    local_104 = x2;
+    local_10c = x0;
+    local_ec = 0xa73f8455;
+    __jump_indirect(((uint64_t)*(uint16_t*)((uint64_t)((g_c0b0 ^ 0xa73f8455) * 0x762cfbdd + 0x53be674f) * 2 + 0x3dea) << 2) + 0x2450);
+}
+
+
+// Target: _vb_api_wave_shield
+uint64_t vb_api_wave_shield(uint32_t x0, uint32_t x1, uint32_t x2) {
+    extern uint32_t g_c088;
+    extern uint64_t g_c090;
+    if (((g_c088 + g_c088 * g_c088) & 1) != 0) g_c090 = g_c090 ^ 0xcddcd51591ca6a5f;
+    uint32_t v1 = (int32_t)x0 > 1 ? x0 : 1;
+    uint32_t v2 = ((v1 << 3) - v1) ^ g_c088;
+    uint32_t v3 = g_c088 ^ 0xc93b292a;
+    uint32_t v4 = g_c090;
+    uint32_t v5 = v3 | v4;
+    uint32_t v6 = v3 & v4;
+    uint32_t v7 = g_c088 ^ 0xc93b2933;
+    uint32_t v8 = g_c090;
+    uint32_t v9 = v7 | v8;
+    uint32_t v10 = v7 & v8;
+    uint64_t v11 = (v9 ^ v10) - ((v10 & (v9 ^ 0xffffffff)) << 1);
+    uint32_t v12 = zw_arm_sdiv32(x2 * ((v5 ^ v6) - ((v6 & (v5 ^ 0xffffffff)) << 1)), v11);
+    uint32_t v13 = ((((v2 & (x1 ^ 0xffffffff)) ^ 0xffffffff) & ((x1 & (v2 ^ 0xffffffff)) ^ 0xffffffff)) ^ 0xffffffff) & 7;
+    uint32_t v14 = (v12 ^ g_c088) + (0 - v13);
+    uint32_t v15 = v14 & ((uint32_t)((int32_t)v14 >> 31) ^ 0xffffffff);
+    uint32_t v16 = x1 ^ g_c088;
+    uint32_t v17 = x1 ^ (g_c088 ^ 0xffffffff);
+    uint32_t v18 = v16 ^ 0xffffffff;
+    uint32_t v19 = (v17 + v15 + (v18 & 1) * (v18 & 1) - ((v15 | v18) + (v18 & 1))) << 1;
+    uint32_t v20 = ((v16 | v15) & (v17 | (v15 ^ 0xffffffff))) - v19;
+    return v20 & ((uint32_t)((int32_t)v20 >> 31) ^ 0xffffffff);
+}
+
+
+// Target: _vb_api_wave_bonus
+uint64_t vb_api_wave_bonus(uint32_t x0, uint32_t x1, uint32_t x2) {
+    extern uint32_t g_c088;
+    extern uint64_t g_c090;
+    uint32_t v1 = g_c088 ^ 0xe21476e1;
+    if (((v1 + v1 * v1) & 1) != 0) g_c090 = g_c090 ^ 0xef14cd8f6a7a713e;
+    uint32_t v2 = (int32_t)x2 > 1 ? x2 : 1;
+    uint32_t v3 = g_c088 ^ 0xc93b290a;
+    uint32_t v4 = g_c090;
+    uint32_t v5 = v3 | v4;
+    uint32_t v6 = v3 & v4;
+    uint32_t v7 = x1 * ((v5 ^ v6) - ((v6 & (v5 ^ 0xffffffff)) << 1));
+    uint32_t v8 = g_c088 ^ 0xffffffff ^ 0xc93b295f;
+    uint32_t v9 = g_c090;
+    uint32_t v10 = v8 + v9;
+    uint32_t v11 = v9 | (g_c088 ^ 0xc93b295f ^ 0xffffffff);
+    uint32_t v12 = v8 - v9;
+    uint32_t v13 = (v10 + v10 * v10 - v11 - (v12 * v12 + ((v8 * v9) << 2))) | (v11 ^ 0xffffffff);
+    uint32_t v14 = x0 * v13;
+    uint32_t v15 = v7 ^ g_c088;
+    uint32_t v16 = v7 ^ (g_c088 ^ 0xffffffff);
+    uint32_t v17 = v14 ^ 0xffffffff;
+    uint32_t v18 = v15 + v14 + (v15 & 1) * (v15 & 1) - ((v15 | v14) + (v15 & 1)) - (v14 & 1);
+    uint32_t v19 = g_c090;
+    uint32_t v20 = (v19 & (g_c088 ^ 0xc93b2904)) + (v19 & 1);
+    uint32_t v21 = (((g_c088 ^ 0x36c4d6fb) & (v19 ^ 0xffffffff)) ^ 0xffffffff) + (v19 & 1) * (v19 & 1) - v20;
+    uint32_t v22 = ((int32_t)v2 < 0xc ? v2 : 0xc) * v21;
+    uint32_t v23 = ((v14 ^ v15) + (v14 & 1) * (v14 & 1) + v18) & ((v16 | v17) ^ 0xffffffff);
+    uint32_t v24 = (((v14 & v15) | ((v16 & v17) ^ 0xffffffff)) + v23) ^ g_c088;
+    uint32_t v25 = v24 * v22;
+    uint32_t v26 = (v22 & v24) - v25 + (v25 + (v22 | v24));
+    uint32_t v27 = g_c088 ^ 0xffffffff ^ 0xc93b292e;
+    uint32_t v28 = g_c090;
+    uint32_t v29 = v27 + v28;
+    uint32_t v30 = v28 | (g_c088 ^ 0xc93b292e ^ 0xffffffff);
+    uint32_t v31 = v27 - v28;
+    uint32_t v32 = g_c088 ^ 0xc93b29dd;
+    uint32_t v33 = g_c090;
+    uint32_t v34 = v33 ^ 0xffffffff;
+    uint32_t v35 = v32 ^ 0xffffffff;
+    uint32_t v36 = v32 + v34 - (v32 | v34);
+    uint32_t v37 = (v33 | v35) + (v35 & 1);
+    uint32_t v38 = v26 ^ g_c088;
+    uint32_t v39 = v36 & ((g_c088 ^ 0xffffffff ^ 0xc93b29dd) + v33 + (v35 & 1) * (v35 & 1) - v37);
+    uint32_t v40 = (v36 ^ (v33 & v35)) + v39;
+    uint32_t v41 = v38 * v40;
+    int32_t v42 = (v29 + v29 * v29 - v30 - (v31 * v31 + ((v27 * v28) << 2))) | (v30 ^ 0xffffffff);
+    return (uint64_t)(((int32_t)x1 > v42 ? (int32_t)x0 > 2 : __a64_cond_gt(__flags_aarch64_add_add32(0, 0))) ? ((v40 & v38) - v41 + (v41 + (v40 | v38))) : v26);
+}
+

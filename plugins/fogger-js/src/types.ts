@@ -35,6 +35,12 @@ export const DEFAULT_PASS_TUNING: PassTuning = {
   vm_padding_max: 16,
 };
 
+export interface CppOptions {
+  keep_exports: string[];
+  mangle_internal_names: boolean;
+  strip_symbols: boolean;
+}
+
 export interface ExecutionPlan {
   version: number;
   language: string;
@@ -47,6 +53,7 @@ export interface ExecutionPlan {
   mangle_properties?: string[];
   mba_templates?: MbaTemplate[];
   tuning?: PassTuning;
+  cpp?: CppOptions;
   passes_by_tier: Record<Tier, string[]>;
   symbol_map_path: string | null;
 }

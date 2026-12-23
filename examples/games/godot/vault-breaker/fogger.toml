@@ -1,0 +1,26 @@
+language = "cpp"
+default_tier = "standard"
+seed = "5661756c74427265616b657232303236"
+exclude = ["src/gdextension/**", "build/**", "bin/**", ".fogger/**"]
+
+[cpp]
+keep_exports = ["vault_breaker_library_init", "vb_api_*"]
+mangle_internal_names = true
+strip_symbols = true
+
+[tuning]
+mba_nonlinear_pct = 50
+cff_decoy_states = 2
+opaque_density_pct = 100
+
+[[tiers]]
+pattern = "src/simulation.cpp"
+tier = "hot"
+
+[[tiers]]
+pattern = "src/combat.cpp"
+tier = "standard"
+
+[[tiers]]
+pattern = "src/vault_anticheat.cpp"
+tier = "critical"

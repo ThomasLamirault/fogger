@@ -1,0 +1,231 @@
+/* Zword Native ARM64 Mach-O Decompilation | Engine: zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin) */
+
+// Target: _vb_api_crit_damage
+// assumes: aapcs64 at 1 call with inferred arguments
+uint64_t vb_api_crit_damage(uint64_t x0) {
+    return vault::compute_crit_damage_crit(x0) /* arguments inferred */; /* tail call: thunk; every register, floating-point included, passes through unchanged */
+}
+
+
+// Target: _vb_api_roll_drop
+// assumes: aapcs64 at 1 call with inferred arguments
+uint64_t vb_api_roll_drop(uint64_t x0, uint64_t x1, uint64_t x2) {
+    return vault::roll_module_drop_crit(x0, x1, x2) /* arguments inferred */; /* tail call: thunk; every register, floating-point included, passes through unchanged */
+}
+
+
+// Target: _vb_api_seal
+// assumes: aapcs64 at 1 call with inferred arguments
+uint64_t vb_api_seal(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3, uint64_t x4) {
+    return vault::seal_leaderboard_entry_crit(x0, x1, x2, x3, x4) /* arguments inferred */; /* tail call: thunk; every register, floating-point included, passes through unchanged */
+}
+
+
+// Target: _vb_api_wave_shield
+// assumes: aapcs64 at 1 call with inferred arguments
+uint64_t vb_api_wave_shield(uint32_t x0, uint32_t x1, uint32_t x2) {
+    return vault::compute_wave_shield_std(x0, x1, x2) /* arguments inferred */; /* tail call: thunk; every register, floating-point included, passes through unchanged */
+}
+
+
+// Target: _vb_api_wave_bonus
+// assumes: aapcs64 at 1 call with inferred arguments
+uint64_t vb_api_wave_bonus(uint32_t x0, uint32_t x1, uint32_t x2) {
+    return vault::compute_wave_bonus_std(x0, x1, x2) /* arguments inferred */; /* tail call: thunk; every register, floating-point included, passes through unchanged */
+}
+
+
+// Target: (anonymous namespace)::bind_crit_damage
+struct s_20a4_1 {
+    uint64_t field_0;
+    uint64_t field_8;
+    uint64_t field_10;
+    uint64_t field_18;
+};
+// assumes: aapcs64 at 6 calls with inferred arguments; saves of x24, x23, x22, x21, x20, x19, x29, x30 not shown
+void _GLOBAL__N_1::bind_crit_damage(uint64_t x0, uint64_t x1, struct s_20a4_1 *x2, uint64_t x3, uint64_t x4, uint32_t *x5) {
+    extern uint64_t g_8078, g_8070, g_8060;
+    uint32_t v1;
+    *(uint64_t*)(sp - 0x50) = v9;
+    *(uint64_t*)(sp - 0x48) = v8;
+    if (x3 != 4) {
+        v1 = 4;
+    } else {
+        uint64_t v2 = x2->field_0;
+        *(uint64_t*)(sp - 0x58) = 0;
+        ((uint64_t (*)())g_8078)(sp - 0x58, v2) /* arguments inferred */;
+        uint64_t v3 = x2->field_8;
+        *(uint64_t*)(sp - 0x58) = 0;
+        ((uint64_t (*)())g_8078)(sp - 0x58, v3) /* arguments inferred */;
+        uint64_t v4 = x2->field_10;
+        *(uint64_t*)(sp - 0x58) = 0;
+        ((uint64_t (*)())g_8070)(sp - 0x58, v4) /* arguments inferred */;
+        uint64_t v5 = *(uint32_t*)(sp - 0x58);
+        uint64_t v6 = x2->field_18;
+        *(uint64_t*)(sp - 0x58) = 0;
+        ((uint64_t (*)())g_8078)(sp - 0x58, v6) /* arguments inferred */;
+        vault::compute_crit_damage_crit(v5) /* arguments inferred */;
+        uint128_t v7 = __result_v0();
+        *(uint64_t*)(sp - 0x58) = v7;
+        ((uint64_t (*)())g_8060)(x4, sp - 0x58) /* arguments inferred */;
+        v1 = 0;
+    }
+    *x5 = v1;
+}
+
+
+// Target: vault::roll_module_drop_crit
+uint64_t vault::roll_module_drop_crit(uint32_t x0, uint32_t x1, uint32_t x2) {
+    uint32_t v1 = x0 ^ (x1 << 3);
+    uint32_t v2 = ((((x0 * 0x1eef + x1 * 0x19919) ^ x2) * 0x19660d + 0x3c6ef35f) ^ (v1 & 0xff)) * 0x1000193;
+    uint32_t v3 = ((((((v2 ^ ((v1 >> 8) & 0xff)) * 0x1000193) ^ ((v1 >> 0x10) & 0xff)) * 0x1000193) ^ (v1 >> 0x18)) * 0x1000193) >> 0x10;
+    uint32_t v4 = v3 - (((uint64_t)v3 * 0x28f5c29) >> 0x20) * 0x64;
+    if ((int32_t)x0 >= 4 && v4 > 0x57) return 4;
+    if (v4 > 0x45) return 3;
+    if (v4 <= 0x2d) return v4 > 0x17;
+    return 2;
+}
+
+
+// Target: vault::compute_crit_damage_crit
+/*double*/ uint64_t vault::compute_crit_damage_crit(uint32_t x0, uint128_t v0, uint128_t v1, uint128_t v2) {
+    uint128_t v1 = __aarch64_float_bits64_add__v4(src1=v1, src2=0xc032800000000000, fpcr=fpcr);
+    uint128_t v2 = __aarch64_float_bits64_multiply__v4(src1=v1, src2=0x3f989374bc6a7efa, fpcr=fpcr);
+    uint128_t v3 = __aarch64_float_bits64_subtract__v6(src1=0x3ff0000000000000, src2=v2, fpcr=fpcr);
+    uint128_t v4 = __aarch64_float_bits64_multiply__v4(src1=v0, src2=(uint128_t)(__float_oge((uint64_t)v2, (uint64_t)0x3fe4cccccccccccd, fpcr) ? 0x3fd6666666666666 : (uint64_t)v3), fpcr=fpcr);
+    uint32_t v5 = x0 & ((uint32_t)((int32_t)x0 >> 31) ^ 0xffffffff);
+    uint128_t v6 = __aarch64_float_fixed_bits64_from_u32_frac0_fpcr__v1(fpcr=fpcr, v1=v1, x8=(uint64_t)((int32_t)v5 < 0xf ? v5 : 0xf));
+    uint128_t v7 = __aarch64_float_bits64_fused_multiply_add__v1(src1=v6, src2=0x3fc0000000000000, src3=0x3ff0000000000000, fpcr=fpcr);
+    uint128_t v8 = __aarch64_float_bits64_multiply__v0(src1=v7, src2=(uint128_t)(__float_ule((uint64_t)v1, (uint64_t)0x4032800000000000, fpcr) ? (uint64_t)v0 : (uint64_t)v4), fpcr=fpcr);
+    uint128_t v9 = __aarch64_float_bits64_multiply__v1(src1=v8, src2=0x3ffd99999999999a, fpcr=fpcr);
+    uint128_t v10 = __aarch64_float_bits64_multiply__v1(src1=v2, src2=0x3fd7ae147ae147ae, fpcr=fpcr);
+    uint128_t v11 = __aarch64_float_bits64_frintm__v1(fpcr=fpcr, v1=v10);
+    uint128_t v12 = __aarch64_float_bits64_subtract__v0(src1=(uint128_t)((int32_t)x0 > 4 ? (uint64_t)v9 : (uint64_t)v8), src2=v11, fpcr=fpcr);
+    uint128_t v13 = __aarch64_float_bits64_frintm__v0(fpcr=fpcr, v0=v12);
+    return /*double*/ (uint64_t)__aarch64_float_bits64_maximum_number__v0(src1=v13, src2=0x3ff0000000000000, fpcr=fpcr);
+}
+
+
+// Target: vault::seal_leaderboard_entry_crit
+struct s_1598_1 {
+    uint8_t pad_0[0x10];
+    uint8_t field_10;
+    uint8_t field_11;
+    uint8_t field_12;
+    uint8_t field_13;
+    uint8_t field_14;
+    uint8_t field_15;
+    uint8_t field_16;
+    uint8_t field_17;
+    uint8_t field_18;
+    uint8_t field_19;
+};
+uint64_t vault::seal_leaderboard_entry_crit(uint32_t x0, uint32_t x1, uint32_t x2, struct s_1598_1 *x3, uint64_t x4) {
+    if (!(x4 >= 0x1a ? x3 != 0 : 0)) return 0xffffffff;
+    uint32_t v1 = (x0 >> 0x10) & 0xff;
+    uint32_t v2 = x0 >> 0x18;
+    uint32_t v3 = (((((((x0 & 0xff) ^ 0xdb10449e) * 0x1000193) ^ ((x0 >> 8) & 0xff)) * 0x1000193) ^ v1) * 0x1000193) ^ v2;
+    uint32_t v4 = x1 * 0x7a69 + x2 * 0x1ca3;
+    uint32_t v5 = ((((((v3 * 0x1000193) ^ (v4 & 0xff)) * 0x1000193) ^ ((v4 >> 8) & 0xff)) * 0x1000193) ^ ((v4 >> 0x10) & 0xff)) * 0x1000193;
+    uint64_t v6 = ((v5 ^ (v4 >> 0x18)) * 0x1000193) ^ 0x5a3c9e17;
+    *(uint128_t*)x3 = *(uint128_t*)&g_2410;
+    x3->field_10 = 0x2d;
+    x3->field_11 = *(uint8_t*)((v6 >> 0x1c) + 0x2450);
+    x3->field_12 = *(uint8_t*)(((v6 >> 0x18) & 0xf) + 0x2450);
+    x3->field_13 = *(uint8_t*)(((v6 >> 0x14) & 0xf) + 0x2450);
+    x3->field_14 = *(uint8_t*)(((v6 >> 0x10) & 0xf) + 0x2450);
+    x3->field_15 = *(uint8_t*)(((v6 >> 0xc) & 0xf) + 0x2450);
+    x3->field_16 = *(uint8_t*)(((v6 >> 8) & 0xf) + 0x2450);
+    x3->field_17 = *(uint8_t*)(((v6 >> 4) & 0xf) + 0x2450);
+    x3->field_18 = *(uint8_t*)((v6 & 0xf) + 0x2450);
+    x3->field_19 = 0;
+    return 0x19;
+}
+
+
+// Target: (anonymous namespace)::bind_seal_leaderboard
+struct s_2254_1 {
+    uint64_t field_0;
+    uint64_t field_8;
+    uint64_t field_10;
+};
+// assumes: aapcs64 at 7 calls with inferred arguments; a callee given a frame address touches only the object there; the stack canary __stack_chk_guard is intact: its copy in the frame and its checks are not shown; saves of x24, x23, x22, x21, x20, x19, x29, x30 not shown
+void _GLOBAL__N_1::bind_seal_leaderboard(uint64_t x0, uint64_t x1, struct s_2254_1 *x2, uint64_t x3, uint64_t x4, uint32_t *x5) {
+    uint64_t local_98;
+    extern uint64_t g_8070, g_8038, g_8068, g_8088;
+    if (x3 != 3) {
+        *x5 = 4;
+        return;
+    }
+    uint64_t v1 = x2->field_0;
+    *(uint64_t*)(sp - 0x90) = 0;
+    ((uint64_t (*)())g_8070)(sp - 0x90, v1) /* arguments inferred */;
+    uint64_t v2 = *(uint32_t*)(sp - 0x90);
+    uint64_t v3 = x2->field_8;
+    *(uint64_t*)(sp - 0x90) = 0;
+    ((uint64_t (*)())g_8070)(sp - 0x90, v3) /* arguments inferred */;
+    uint64_t v4 = *(uint32_t*)(sp - 0x90);
+    uint64_t v5 = x2->field_10;
+    *(uint64_t*)(sp - 0x90) = 0;
+    ((uint64_t (*)())g_8070)(sp - 0x90, v5) /* arguments inferred */;
+    uint64_t v6 = *(uint32_t*)(sp - 0x90);
+    uint128_t v7 = 0;
+    *(uint128_t*)(sp - 0x70) = *(uint128_t*)(sp - 0x60) = *(uint128_t*)(sp - 0x90) = *(uint128_t*)(sp - 0x80) = v7;
+    vault::seal_leaderboard_entry_crit(v2, v4, v6, sp - 0x90, 0x40) /* arguments inferred */;
+    local_98 = 0;
+    ((uint64_t (*)())g_8038)(&local_98, sp - 0x90, v6, sp - 0x90, 0x40) /* arguments inferred */;
+    ((uint64_t (*)())g_8068)(x4, &local_98) /* arguments inferred */;
+    *x5 = 0;
+    uint64_t v8 = g_8088;
+    if (v8 == 0) return;
+    ((uint64_t (*)())v8)(&local_98) /* arguments inferred */;
+}
+// landing pad 0x2380: cleanup code of this function that only an exception reaches, shown as a routine of its own
+// observed: the LSDA at 0x2714 names this landing pad, with no action (cleanup), for the calls in 0x2318..0x2324 (call-site record at file offset 0x271e, bytes c4010cac0200)
+// inferred (Itanium C++ ABI, libunwind): the personality enters here when an exception unwinds through one of those calls; x0 is the exception object and x1 the selector, sp, x29, x19 to x28 and d8 to d15 hold their values at that call, as the unwinder restores them, and every other register is undefined: the routine is partial if it reads one before writing it. A register shown by its name holds that entry value
+// assumes: aapcs64 at 2 calls with inferred arguments
+void landing_pad_2380(uint64_t x0) {
+    extern uint64_t g_8088;
+    uint64_t v1 = g_8088;
+    if (v1 != 0) ((uint64_t (*)())v1)(sp + 8) /* arguments inferred */;
+    _Unwind_Resume(x0) /* arguments inferred */;
+    __no_fallthrough(); /* inferred after call */
+}
+
+
+// Target: vault::seal_leaderboard_entry_crit
+struct s_1598_1 {
+    uint8_t pad_0[0x10];
+    uint8_t field_10;
+    uint8_t field_11;
+    uint8_t field_12;
+    uint8_t field_13;
+    uint8_t field_14;
+    uint8_t field_15;
+    uint8_t field_16;
+    uint8_t field_17;
+    uint8_t field_18;
+    uint8_t field_19;
+};
+uint64_t vault::seal_leaderboard_entry_crit(uint32_t x0, uint32_t x1, uint32_t x2, struct s_1598_1 *x3, uint64_t x4) {
+    if (!(x4 >= 0x1a ? x3 != 0 : 0)) return 0xffffffff;
+    uint32_t v1 = (x0 >> 0x10) & 0xff;
+    uint32_t v2 = x0 >> 0x18;
+    uint32_t v3 = (((((((x0 & 0xff) ^ 0xdb10449e) * 0x1000193) ^ ((x0 >> 8) & 0xff)) * 0x1000193) ^ v1) * 0x1000193) ^ v2;
+    uint32_t v4 = x1 * 0x7a69 + x2 * 0x1ca3;
+    uint32_t v5 = ((((((v3 * 0x1000193) ^ (v4 & 0xff)) * 0x1000193) ^ ((v4 >> 8) & 0xff)) * 0x1000193) ^ ((v4 >> 0x10) & 0xff)) * 0x1000193;
+    uint64_t v6 = ((v5 ^ (v4 >> 0x18)) * 0x1000193) ^ 0x5a3c9e17;
+    *(uint128_t*)x3 = *(uint128_t*)&g_2410;
+    x3->field_10 = 0x2d;
+    x3->field_11 = *(uint8_t*)((v6 >> 0x1c) + 0x2450);
+    x3->field_12 = *(uint8_t*)(((v6 >> 0x18) & 0xf) + 0x2450);
+    x3->field_13 = *(uint8_t*)(((v6 >> 0x14) & 0xf) + 0x2450);
+    x3->field_14 = *(uint8_t*)(((v6 >> 0x10) & 0xf) + 0x2450);
+    x3->field_15 = *(uint8_t*)(((v6 >> 0xc) & 0xf) + 0x2450);
+    x3->field_16 = *(uint8_t*)(((v6 >> 8) & 0xf) + 0x2450);
+    x3->field_17 = *(uint8_t*)(((v6 >> 4) & 0xf) + 0x2450);
+    x3->field_18 = *(uint8_t*)((v6 & 0xf) + 0x2450);
+    x3->field_19 = 0;
+    return 0x19;
+}
+

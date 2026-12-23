@@ -155,3 +155,43 @@ command = ["custom-node", "/opt/my-plugin.js"]
         resolve_plugin_command(&cfg_empty, "js", Path::new("/nonexistent"), None).unwrap();
     assert_eq!(cmd_path, vec!["fogger-plugin-js"]);
 }
+
+#[test]
+fn builds_cpp_execution_plan_with_llvm_passes_and_keep_exports() {
+    let cpp_cfg = r#"
+language = "cpp"
+default_tier = "standard"
+seed = "5661756c74427265616b657232303236"
+
+[cpp]
+keep_exports = ["vault_breaker_library_init", "vb_*"]
+mangle_internal_names = true
+strip_symbols = true
+
+[[tiers]]
+pattern = "src/simulation.cpp"
+tier = "hot"
+
+[[tiers]]
+pattern = "src/vault_anticheat.cpp"
+tier = "critical"
+"#;
+
+    let plan = build_execution_plan(cpp_cfg, None).expect("cpp config should parse");
+    assert_eq!(plan.language, "cpp");
+    assert_eq!(
+        plan.cpp.keep_exports,
+        vec![
+            "vault_breaker_library_init".to_string(),
+            "vb_*".to_string()
+        ]
+    );
+    assert!(plan.cpp.mangle_internal_names);
+    assert!(plan.cpp.strip_symbols);
+    assert_eq!(plan.passes_by_tier[&Tier::Hot], vec!["mangle-symbols"]);
+    assert!(plan.passes_by_tier[&Tier::Standard].contains(&"string-encrypt".to_string()));
+    assert!(plan.passes_by_tier[&Tier::Standard].contains(&"float-mba".to_string()));
+    assert!(plan.passes_by_tier[&Tier::Critical].contains(&"cff-switch".to_string()));
+    assert!(plan.passes_by_tier[&Tier::Critical].contains(&"indirect-branch".to_string()));
+    assert!(plan.mba_templates.len() >= 14);
+}

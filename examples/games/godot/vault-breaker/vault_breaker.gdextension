@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "vault_breaker_library_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+macos.debug = "res://bin/libvault_breaker.dylib"
+macos.release = "res://bin/libvault_breaker.dylib"
+linux.debug.x86_64 = "res://bin/libvault_breaker.so"
+linux.release.x86_64 = "res://bin/libvault_breaker.so"
+linux.debug.arm64 = "res://bin/libvault_breaker.so"
+linux.release.arm64 = "res://bin/libvault_breaker.so"

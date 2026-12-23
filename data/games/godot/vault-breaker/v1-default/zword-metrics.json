@@ -1,0 +1,68 @@
+{
+  "available": true,
+  "version": "zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin)",
+  "baseline": {
+    "inspect_kind": "mach_o",
+    "architecture": "aarch64",
+    "format": "macho",
+    "sweep_executed": true,
+    "store_sandbox_blocked": false,
+    "wall_ms": 253.08,
+    "symbol_count": 39,
+    "vb_vault_string_hits": 1,
+    "alphabet_string_hits": 1,
+    "crit_function_matches": [
+      "(anonymous namespace)::bind_crit_damage",
+      "vault::roll_module_drop_crit",
+      "vault::compute_crit_damage_crit",
+      "vault::seal_leaderboard_entry_crit",
+      "_vb_api_crit_damage"
+    ],
+    "seal_function_matches": [
+      "(anonymous namespace)::bind_seal_leaderboard",
+      "vault::seal_leaderboard_entry_crit",
+      "_vb_api_seal"
+    ],
+    "decompiled_bytes": 11429,
+    "leaked_markers": [
+      "compute_crit_damage_crit",
+      "roll_module_drop_crit",
+      "seal_leaderboard_entry_crit",
+      "compute_wave_shield_std",
+      "compute_wave_bonus_std",
+      "0x5a3c9e17"
+    ],
+    "leaked_internal_symbols": [
+      "compute_crit_damage_crit",
+      "roll_module_drop_crit",
+      "seal_leaderboard_entry_crit",
+      "compute_wave_shield_std",
+      "compute_wave_bonus_std",
+      "step_swarm_hot",
+      "init_swarm_hot",
+      "bind_crit_damage",
+      "bind_roll_drop",
+      "bind_seal_leaderboard"
+    ]
+  },
+  "obfuscated": {
+    "inspect_kind": "mach_o",
+    "architecture": "aarch64",
+    "format": "macho",
+    "sweep_executed": true,
+    "store_sandbox_blocked": false,
+    "wall_ms": 144.11,
+    "symbol_count": 18,
+    "vb_vault_string_hits": 0,
+    "alphabet_string_hits": 0,
+    "crit_function_matches": [
+      "_vb_api_crit_damage"
+    ],
+    "seal_function_matches": [
+      "_vb_api_seal"
+    ],
+    "decompiled_bytes": 9407,
+    "leaked_markers": [],
+    "leaked_internal_symbols": []
+  }
+}

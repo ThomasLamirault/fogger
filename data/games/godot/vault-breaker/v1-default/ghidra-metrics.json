@@ -1,0 +1,54 @@
+{
+  "available": true,
+  "baseline": {
+    "binary_bytes": 36040,
+    "wall_ms": 5941,
+    "decompile_ms": 80,
+    "language_id": "AARCH64:LE:64:AppleSilicon",
+    "instruction_count": 1075,
+    "function_count": 31,
+    "decompiled_count": 31,
+    "failed_count": 0,
+    "decompiled_c_bytes": 29576,
+    "defined_string_count": 92,
+    "leaked_markers": [
+      "K9X2M7Q4R8T3W6Z5",
+      "compute_crit_damage_crit",
+      "roll_module_drop_crit",
+      "seal_leaderboard_entry_crit",
+      "compute_wave_shield_std",
+      "compute_wave_bonus_std",
+      "18.5",
+      "1.85",
+      "0.37",
+      "0.024",
+      "0x5a3c9e17"
+    ],
+    "leaked_internal_symbols": [
+      "compute_crit_damage_crit",
+      "roll_module_drop_crit",
+      "seal_leaderboard_entry_crit",
+      "compute_wave_shield_std",
+      "compute_wave_bonus_std",
+      "step_swarm_hot",
+      "init_swarm_hot",
+      "bind_crit_damage",
+      "bind_roll_drop",
+      "bind_seal_leaderboard"
+    ]
+  },
+  "obfuscated": {
+    "binary_bytes": 67368,
+    "wall_ms": 4231,
+    "decompile_ms": 132,
+    "language_id": "AARCH64:LE:64:AppleSilicon",
+    "instruction_count": 2042,
+    "function_count": 38,
+    "decompiled_count": 38,
+    "failed_count": 0,
+    "decompiled_c_bytes": 45625,
+    "defined_string_count": 54,
+    "leaked_markers": [],
+    "leaked_internal_symbols": []
+  }
+}

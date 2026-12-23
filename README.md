@@ -1,6 +1,6 @@
 # Fogger
 
-> **Status: Alpha (`0.1.0-alpha`)** — The Rust CLI orchestrator, `fogger-js` (AST + bytecode VM), Vite/Three.js integration, and automated evaluation corpus are working end-to-end. The C/C++ LLVM plugin (`fogger-cpp` for Godot) is planned next. Config schema and bytecode format may change before `1.0`.
+> **Status: Alpha (`0.1.0-alpha`)** — The Rust CLI orchestrator (`fogger` + `fogger-cxx`), `egg` E-Graph MBA synthesizer, **`fogger-js`** (Babel AST + WASM CFF + bytecode VM + Vite/Three.js), **`fogger-cpp`** (two-stage LLVM 23 New Pass Manager plugin + `Fogger.cmake` + Godot 4 GDExtension), and automated evaluation corpora (Three.js & Godot 4) are working end-to-end. Config schema and bytecode format may change before `1.0`.
 
 **Fogger** is a game-oriented multi-language obfuscator designed to make reverse-engineering hard **without destroying 60/120 FPS frame budgets**.
 
@@ -75,7 +75,22 @@ export default defineConfig({
 
 `vite-plugin-fogger` isolates `three` into a `vendor-three` chunk, transforms only your game code, logs the active `Build Seed`, and writes `.fogger/build-report.json` + `.fogger/symbol-map.json` **outside `dist/`**.
 
-### 3. Standalone CLI & Adversarial Pass Tuning
+### 3. Godot 4 + C++ GDExtension Integration (`fogger-cpp`)
+
+Build the LLVM New Pass Manager plugin once (requires LLVM Clang + CMake; on macOS use Homebrew LLVM, not Apple Clang):
+
+```bash
+cmake -S plugins/fogger-cpp -B plugins/fogger-cpp/build \
+  -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang \
+  -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++
+cmake --build plugins/fogger-cpp/build -j 4
+```
+
+Annotate C++ functions with `FOGGER_HOT` / `FOGGER_STANDARD` / `FOGGER_CRITICAL` / `FOGGER_KEEP_EXPORT` from `plugins/fogger-cpp/include/fogger.hpp`, configure `fogger.toml` (`language = "cpp"`, `[cpp].keep_exports = ["*_library_init"]`), and integrate via either:
+- **CMake** (`Fogger.cmake`): `fogger_protect_target(my_gdextension CONFIG fogger.toml)`
+- **SCons / Make / CLI** (`fogger-cxx`, pure Rust — zero Node.js dependency): `CXX=./target/debug/fogger-cxx scons ...`
+
+### 4. Standalone CLI & Adversarial Pass Tuning
 
 ```bash
 # Inspect the resolved Execution Plan
@@ -98,7 +113,10 @@ Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff
 
 ## Architecture Highlights
 
-- **Hybrid Rust CLI + External Language Plugins** ([ADR 0001](./docs/adr/0001-hybrid-rust-cli-external-plugins.md)): `fogger` (Rust) is the single source of truth for config, `Build Seed`, `Tier` rules, `Execution Plan`, **`egg` E-Graph non-linear MBA template synthesis** (`crates/fogger-mba`, shared across JS and future C++/Godot), and private `.fogger/` artifacts. Each Language Plugin uses its ecosystem's strongest compiler/AST engine (`Babel` for JS/TS, planned `LLVM` pass plugin for C++/Godot).
+- **Hybrid Rust CLI + External Language Plugins** ([ADR 0001](./docs/adr/0001-hybrid-rust-cli-external-plugins.md), [ADR 0003](./docs/adr/0003-llvm-pass-plugin-and-gdextension-boundary.md)): `fogger` (Rust) is the single source of truth for config, `Build Seed`, `Tier` rules, `Execution Plan`, **`egg` E-Graph non-linear MBA template synthesis** (`crates/fogger-mba`, shared across JS and C++/Godot), and private `.fogger/` artifacts. Each Language Plugin uses its ecosystem's strongest compiler engine (`Babel` + WASM emitter for JS/TS, two-stage **LLVM 23 New Pass Manager plugin** for C++/Godot).
+- **Tiered Pass Composition (`fogger-cpp` LLVM IR)** ([ADR 0003](./docs/adr/0003-llvm-pass-plugin-and-gdextension-boundary.md)):
+  - **Stage 1 (`PipelineStart`)**: Early CBC-feedback string encryption on `standard`/`critical` functions before `-O2/-O3` can inline or fold secret literals into scalar immediates.
+  - **Stage 2 (`OptimizerLast`)**: `hot` stays untouched at full `-O2/-O3` native speed; `standard` adds `egg` MBA + IEEE-754 Float MBA (`llvm.fshl` + volatile runtime `@__fogger_key64`) + number-theoretic opaque predicates + bogus CF; `critical` adds full `SwitchInst` CFF (affine+XOR bijection bound to volatile `@__fogger_state_mask`, XOR-delta + branchless `select` transitions, shuffled blocks + decoy states) + indirect-call table obfuscation + symbol mangling & post-link `strip -x` (keeping `*_library_init`).
 - **Tiered Pass Composition** (`fogger-js`):
   - `hot` → deterministic opt-in property mangling + scope-safe identifier mangling (module + post-bundle chunk).
   - `standard` → GLSL comment stripping → opt-in property mangling → CBC-feedback string encryption (per-string IV) → **Rust `egg` E-Graph non-linear degree-2 polynomial MBA (`Math.imul`)** + uint32 XOR + **IEEE-754 bit-exact Float MBA** → 4-family number-theoretic opaque predicates → XOR-delta CFF with decoy states → mangling.
@@ -161,6 +179,19 @@ Full corpus artifacts live in [`data/games/threejs/`](./data/games/threejs/).
 | [`morluto/rea`](https://github.com/morluto/rea) (`rea-agents@7.2.0`) | `11.79 MB` (`4 742` unk) | **`34.64 MB` (`10 982` unk, `26 327` AST)** | **`1 109x`** REA's 32 KB agent budget + WASM opaque ([`rea-report.md`](./data/games/threejs/dead-district/v1-default/rea-report.md)) |
 | [NSA Ghidra 12.0](https://github.com/NationalSecurityAgency/ghidra) + `ghidra-wasm-plugin` | — | `2` `.wasm` (`7.96 s` wall / `103 ms` decomp, `7/7` fns, **`1 387` instr**, `14.4 KB` C) | Static discovery **blocked**; dynamic dump collapses into nested `while(true)` CFF + **`0` leaks** ([`ghidra-report.md`](./data/games/threejs/dead-district/v1-default/ghidra-report.md)) |
 | [`sai2fast/zword`](https://github.com/sai2fast/zword) (`v0.2.4`) | — | `2` `.wasm` (`158 ms` wall / `84 ms` sweep, `7/7` fns, **`1 319` ops**, `49.7 KB` pseudo) | Static `kind: "unknown"` **blocked**; dynamic dump → **`0` secret/float/symbol leaks** ([`zword-report.md`](./data/games/threejs/dead-district/v1-default/zword-report.md)) |
+
+### Third Testbed — `vault-breaker` (Godot 4.8 C++ GDExtension, ARM64 Mach-O, Seed `5661756c74427265616b657232303236`)
+
+Playable Godot 4.8 2D arcade game ([`examples/games/godot/vault-breaker`](./examples/games/godot/vault-breaker)) backed by a native C++ GDExtension (`VaultBreakerCore`) exercising all 3 Tiers (`hot` 500-entity physics, `standard` wave/shield, `critical` float damage + LCG drops + sealed leaderboard).
+
+| Metric / Attack Class | Baseline (Unprotected) | Fogger (`fogger-cpp` LLVM 23) | Result |
+| :--- | ---: | ---: | :--- |
+| Native ARM64 `.dylib` size | `36 040 B` | `67 368 B` (`1.87x`) | Compact Mach-O with early String Encrypt + `egg` MBA + Float MBA + CFF + Indirect Calls + `strip -x` |
+| `hot` 500-entity CPU tick latency (2 000 ticks) | `0.785 µs` | **`0.789 µs`** (`+0.004 µs`) | **0% 60 FPS overhead**, `functionalMatch: true` (`VB_VAULT_SEAL_V1-MR9QRZ82`) |
+| Godot 4.8 `--headless` GDExtension load | — | **`ok: true`** | Real `VaultBreakerCore` registered & executed inside Godot 4.8 (`0` warnings) |
+| Raw `strings` / `nm` audit | `2` secrets + `10` C++ names | **`0` secrets / `0` internal symbols** | Only `vault_breaker_library_init` & `vb_api_*` exported |
+| [NSA Ghidra 12.0](https://github.com/NationalSecurityAgency/ghidra) (`AARCH64:LE:64:AppleSilicon`) | **`11` leaks** (`K9X2M7Q4R8T3W6Z5`, `18.5`, `1.85`, `0.37`, `0.024`, `0x5a3c9e17`, C++ names) | **`0` leaks / `0` internal symbols** (`2 042` instr +90%, `45.6 KB` C, `4.23 s`) | Secrets, floats & C++ names blocked ([`ghidra-report.md`](./data/games/godot/vault-breaker/v1-default/ghidra-report.md)) |
+| [`sai2fast/zword`](https://github.com/sai2fast/zword) (`v0.2.4`, ARM64 Mach-O) | `2` string XREFs, `39` symbols, `6` leaks, full C++ formula | **`0` string hits**, `18` symbols, **`0` leaks**, halted at `__jump_indirect` CFF (`144 ms`) | CFG & secrets blocked ([`zword-report.md`](./data/games/godot/vault-breaker/v1-default/zword-report.md)) |
 
 > **Alpha Caveat:** Passing `webcrack`, `synchrony`, static Ghidra, and static Zword confirms resistance against automated structural deobfuscators and static binary scanning, not against determined dynamic debugging or runtime memory/VM tracing (Ghidra and Zword recover the obfuscated control-flow/stack skeleton once an attacker hooks `WebAssembly.Module` at runtime, though secrets, GLSL, and `global[1]`-masked constants remain opaque). Re-run both corpora with `npm run bench:all --workspace=benchmarks`, Ghidra Headless with `bash benchmarks/scripts/setup-ghidra.sh && npm run bench:ghidra --workspace=benchmarks`, Zword with `bash benchmarks/scripts/setup-zword.sh && npm run bench:zword --workspace=benchmarks`, and the Playwright WebGL/FPS checks with `npm run bench:fps --workspace=benchmarks` / `npm run bench:fps:dead-district --workspace=benchmarks` (after `npx playwright install chromium`).
 

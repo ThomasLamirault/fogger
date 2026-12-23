@@ -1,5 +1,8 @@
+mod cxx;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
+use cxx::{CxxOptions, run_cxx};
 use fogger_core::{
     BuildOptions, build_execution_plan_with_tuning, run_build, write_private_artifacts,
 };
@@ -8,6 +11,7 @@ use serde::Deserialize;
 use std::fs;
 use std::io::{self, Read};
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(name = "fogger", version, about = "Game-oriented multi-language obfuscator")]
@@ -45,6 +49,17 @@ enum Commands {
         #[arg(long)]
         workspace: Option<PathBuf>,
     },
+    /// Compile C/C++ sources via LLVM Clang with the Fogger LLVM pass plugin
+    Cxx {
+        #[arg(long)]
+        config: Option<PathBuf>,
+        #[arg(long)]
+        plugin: Option<PathBuf>,
+        #[arg(long)]
+        seed: Option<String>,
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -54,7 +69,17 @@ struct RecordPayload {
     symbol_map: Vec<SymbolEntry>,
 }
 
-fn main() -> Result<()> {
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(err) => {
+            eprintln!("[fogger] error: {err:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Plan {
@@ -111,6 +136,19 @@ fn main() -> Result<()> {
                 &payload.symbol_map,
             )?;
         }
+        Commands::Cxx {
+            config,
+            plugin,
+            seed,
+            args,
+        } => {
+            return run_cxx(CxxOptions {
+                config,
+                plugin,
+                seed,
+                args,
+            });
+        }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

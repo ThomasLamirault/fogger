@@ -7,6 +7,10 @@ edition.workspace = true
 name = "fogger"
 path = "src/main.rs"
 
+[[bin]]
+name = "fogger-cxx"
+path = "src/bin/fogger-cxx.rs"
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true

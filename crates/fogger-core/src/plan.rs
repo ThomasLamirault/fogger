@@ -35,6 +35,33 @@ pub fn default_passes_for_language(language: &str) -> BTreeMap<Tier, Vec<String>
                 ],
             );
         }
+        "cpp" => {
+            map.insert(Tier::Skip, vec![]);
+            map.insert(Tier::Hot, vec!["mangle-symbols".to_string()]);
+            map.insert(
+                Tier::Standard,
+                vec![
+                    "string-encrypt".to_string(),
+                    "mba-constants".to_string(),
+                    "float-mba".to_string(),
+                    "opaque-predicates".to_string(),
+                    "bogus-cf".to_string(),
+                    "mangle-symbols".to_string(),
+                ],
+            );
+            map.insert(
+                Tier::Critical,
+                vec![
+                    "string-encrypt".to_string(),
+                    "mba-constants".to_string(),
+                    "float-mba".to_string(),
+                    "opaque-predicates".to_string(),
+                    "cff-switch".to_string(),
+                    "indirect-branch".to_string(),
+                    "mangle-symbols".to_string(),
+                ],
+            );
+        }
         _ => {
             map.insert(Tier::Skip, vec![]);
             map.insert(Tier::Hot, vec![]);
@@ -111,6 +138,7 @@ pub fn build_execution_plan_with_tuning(
         mangle_properties: cfg.js.mangle_properties,
         mba_templates,
         tuning,
+        cpp: cfg.cpp,
         passes_by_tier,
         symbol_map_path: cfg.symbol_map_path,
     })
