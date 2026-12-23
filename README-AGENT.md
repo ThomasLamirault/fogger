@@ -8,16 +8,17 @@ Concise operational reference for agents working in this repo. Look up exact scr
 - **Rust CLI vs external plugins** — Read [docs/adr/0001-hybrid-rust-cli-external-plugins.md](./docs/adr/0001-hybrid-rust-cli-external-plugins.md) before changing workspace boundaries, IPC, or adding a new Language Plugin (e.g., `fogger-cpp`).
 - **Vite bundling & anti-tamper** — Read [docs/adr/0002-vite-module-transform-and-minifier-boundary.md](./docs/adr/0002-vite-module-transform-and-minifier-boundary.md) before modifying `vite-plugin-fogger`, minification settings, or anti-tamper checks.
 - **C++/Godot LLVM pass plugin** — Read [docs/adr/0003-llvm-pass-plugin-and-gdextension-boundary.md](./docs/adr/0003-llvm-pass-plugin-and-gdextension-boundary.md) before modifying `plugins/fogger-cpp`, `fogger-cxx`, `Fogger.cmake`, or `examples/games/godot/vault-breaker`.
-- **Resistance benchmarks** — Read [data/games/threejs/orbital-dodge/v1-default/challenges.md](./data/games/threejs/orbital-dodge/v1-default/challenges.md) when evaluating or hardening against `webcrack`, `synchrony`, or `morluto/rea`.
+- **Resistance benchmarks** — Read [data/games/threejs/orbital-dodge/v1-default/challenges.md](./data/games/threejs/orbital-dodge/v1-default/challenges.md) and [data/games/godot/vault-breaker/v1-default/challenges.md](./data/games/godot/vault-breaker/v1-default/challenges.md) when evaluating or hardening against `webcrack`, `synchrony`, `morluto/rea`, NSA Ghidra 12.0, or `sai2fast/zword`.
 
 ## Build Order & Environment Invariants
 
 1. **Dependencies on Node 26+**: Install JS packages with `npm install --ignore-scripts`. `webcrack` depends on `isolated-vm`, whose native C++ addon fails to compile on Node 26 V8 headers; `benchmarks` supplies a `node:vm` sandbox callback to `webcrack` instead.
-2. **Cross-language build order**: Always build the Rust binary and `fogger-js` before running downstream integration tests or benchmarks:
-   - `cargo build -p fogger-cli` → produces `target/debug/fogger` (required by `vite-plugin-fogger`, `orbital-dodge` tests, and `benchmarks`).
+2. **Cross-language build order**: Always build the Rust binaries, `fogger-js`, and (when touching C++/Godot) `fogger-cpp` before running downstream integration tests or benchmarks:
+   - `cargo build -p fogger-cli` → produces `target/debug/fogger` and `target/debug/fogger-cxx` (required by `vite-plugin-fogger`, `Fogger.cmake`, game tests, and `benchmarks`).
    - `npm run build:js` → produces `plugins/fogger-js/dist/worker.js` and `plugins/vite-plugin-fogger/dist/` (required by `fogger-cli`'s E2E test and Vite builds).
-3. **Protocol parity**: `crates/fogger-protocol/src/lib.rs` and `plugins/fogger-js/src/types.ts` define the same JSON/NDJSON contract (`ExecutionPlan`, `MbaTemplate`, `MbaExpr`, `PassTuning`, `WorkerRequest`, `WorkerResponse`, `SymbolEntry`, `FileMetrics`). Update both in the same change.
-4. **Execution Plan authority**: `crates/fogger-core/src/plan.rs` (`default_passes_for_language`) is the single authority for `passes_by_tier` and pass order (`glsl-protect` precedes `string-encrypt` so compacted GLSL enters string encryption). `plugins/fogger-js/src/index.ts` executes passes strictly in that order.
+   - `cmake -S plugins/fogger-cpp -B plugins/fogger-cpp/build -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ && cmake --build plugins/fogger-cpp/build -j 4` → produces `plugins/fogger-cpp/build/libfogger-llvm.dylib` (auto-built by `benchmarks/src/run-godot-bench.ts` if missing).
+3. **Protocol parity**: `crates/fogger-protocol/src/lib.rs`, `plugins/fogger-js/src/types.ts`, and `plugins/fogger-cpp/src/FoggerPlan.hpp` define the same JSON contract (`ExecutionPlan`, `MbaTemplate`, `MbaExpr`, `PassTuning`, `CppOptions`, `WorkerRequest`, `WorkerResponse`, `SymbolEntry`, `FileMetrics`). Update all three in the same change.
+4. **Execution Plan authority**: `crates/fogger-core/src/plan.rs` (`default_passes_for_language`) is the single authority for `passes_by_tier` and pass order for both `language = "js"` (`glsl-protect` precedes `string-encrypt`) and `language = "cpp"`. Both `fogger-js` and `fogger-cpp` honor `passes_by_tier` strictly.
 
 ## Language Plugin Invariants (`fogger-js` & `vite-plugin-fogger`)
 
@@ -29,11 +30,21 @@ Concise operational reference for agents working in this repo. Look up exact scr
 - **Property & identifier mangling**: `mangle-properties` runs before `vm-bytecode` using deterministic `(build_seed, "prop:" + name)` hashing so separate Vite modules and VM bytecode agree on identical obfuscated property names for `ExecutionPlan.mangle_properties`. `plugins/fogger-js/src/passes/mangle.ts` renames bindings across `Function`, `BlockStatement`, `ForStatement`, `CatchClause`, and `Program` scopes; after bundling, `vite-plugin-fogger`'s `renderChunk` calls `mangleChunk` on non-vendor chunks to normalize merged cross-module functions and helper prefixes (`_$vm`, `_$d`, `_$k`) into `_0x...`.
 - **macOS Vite tests**: Resolve temp directories via `fs.realpathSync(fs.mkdtempSync(...))` because `/var` → `/private/var` symlinks break Rollup's HTML asset path validation.
 
+## Language Plugin Invariants (`fogger-cpp` LLVM 23 & Godot 4)
+
+- **Two-stage LLVM New Pass Manager registration** (`plugins/fogger-cpp/src/FoggerPlugin.cpp`):
+  - **Stage 1 (`registerPipelineStartEPCallback` → `FoggerEarlyStringPass`)** encrypts secret strings in `standard`/`critical` functions *before* `-O2/-O3` can inline short literals into scalar `store i128` immediates or pre-fold hashes, keeping `@llvm.global.annotations` intact for Stage 2.
+  - **Stage 2 (`registerOptimizerLastEPCallback` → `FoggerModulePass`)** runs *after* `-O2/-O3` (so `hot` functions run at full native speed) and applies `egg` MBA + IEEE-754 Float MBA (`llvm.fshl` + volatile `@__fogger_key64`), opaque predicates, full `SwitchInst` CFF (`DemotePHIToStack` + `DemoteRegToStack`, affine+XOR codec bound to volatile `@__fogger_state_mask`, XOR-delta + `select`, decoy states), indirect-call pointer encryption, symbol mangling, and `@llvm.global.annotations` stripping, followed by `llvm::verifyModule`.
+- **LLVM linkage/visibility & multi-TU linking**: In LLVM IR, `InternalLinkage`/`PrivateLinkage` MUST use `DefaultVisibility` (`setVisibility(DefaultVisibility)` before switching linkage). Keep cross-TU internal C++ functions at `HiddenVisibility` in IR so multi-TU linking succeeds, then erase them post-link with `strip -x` (macOS Mach-O) / `strip --strip-unneeded` (Linux ELF) while preserving `[cpp].keep_exports` (`*_library_init`).
+- **CMake `-mllvm` deduplication & Apple Clang guard**: In `Fogger.cmake`, always wrap repeated `-mllvm` pairs as `"SHELL:-mllvm -fogger-..."` so CMake does not deduplicate `-mllvm`. On macOS, Apple Clang (`/usr/bin/clang++`) rejects `-fpass-plugin`; `fogger-cxx` (`crates/fogger-cli/src/cxx.rs`) auto-resolves Homebrew LLVM (`/opt/homebrew/opt/llvm/bin/clang++`) and fails loud if `FOGGER_CXX` explicitly points to Apple Clang.
+- **Godot 4.8 headless & GUI verification**: In `examples/games/godot/vault-breaker`, always unregister `VaultBreakerCore` via `classdb_unregister_extension_class` on `deinitialize` for clean exit. For headless tests without opening the editor, write `.godot/extension_list.cfg` (`res://vault_breaker.gdextension`) and run `HOME=<tmp> godot --headless --path ... --script res://scripts/headless_smoke.gd`.
+- **External RE tool sandbox notes**: NSA Ghidra 12.0 runs fully sandboxed by passing `JAVA_TOOL_OPTIONS="-Duser.home=<tmp> -Dapplication.settingsdir=... -Dapplication.cachedir=... -Dapplication.tempdir=..."` (macOS JVM ignores `$HOME`). `sai2fast/zword` `inspect` runs sandboxed; its `--store` commands (`import`, `find-string`, `decompile`, `wasm-sweep-*`) run a macOS parent-directory path-trust check that requires running outside strict macOS Seatbelt.
+
 ## Testing Seams & Verification Gate
 
-Test behavior through these 5 public seams rather than internal helpers:
+Test behavior through these 6 public seams rather than internal helpers:
 
-1. **Seam 1 (`crates/fogger-core`, `crates/fogger-cli`)**: `fogger plan`, `fogger build`, `fogger record`, config/Seed/Tier resolution, plugin cascade, NDJSON worker, `.fogger/` artifact persistence.
+1. **Seam 1 (`crates/fogger-core`, `crates/fogger-cli`)**: `fogger plan`, `fogger build`, `fogger record`, `fogger cxx` / `fogger-cxx`, config/Seed/Tier resolution (`js` & `cpp`), plugin cascade, NDJSON worker, `.fogger/` artifact persistence.
 2. **Seam 2 (`plugins/fogger-js`)**: `transformModule(code, filename, plan, tier)` (semantic equivalence via native ESM `data:` import across all 4 Tiers, GLSL `#include`/uniform retention, VM bytecode + checksum tamper failure, strict vs `ast` fallback) and `worker.ts` NDJSON stdio protocol.
 3. **Seam 3 (`plugins/vite-plugin-fogger`)**: Real `vite.build()` verifying single `fogger plan`, `vendor-three` isolation, `@fogger:hot` Directive survival in `.ts`, MBA/VM survival, and `.fogger/symbol-map.json` kept out of `dist/`.
 4. **Seam 4 (`examples/games/threejs/orbital-dodge` & `examples/games/threejs/dead-district`)**: Deterministic functional equivalence on `critical` WASM/VM targets + gameplay simulation + GLSL shaders (`vitest`), plus headless WebGL/FPS delta (`benchmarks/src/bench-fps.ts --game <orbital-dodge|dead-district>`).
@@ -50,9 +61,10 @@ npm run typecheck:js
 npm run test:js
 ```
 
-## Evaluation Corpus Rules (`data/games/threejs/`)
+## Evaluation Corpus Rules (`data/games/threejs/` & `data/games/godot/`)
 
-- Commit only non-vendor game chunks (`baseline/game.js`, `obfuscated/game.js`, `deobfuscated/*/game.js`, `deobfuscated/ghidra/*.c`, `deobfuscated/zword/*.txt`), `metrics.json`, `ghidra-metrics.json`, `zword-metrics.json`, `challenges.md`, `rea-report.md`, `ghidra-report.md`, and `zword-report.md`.
-- Keep `.fogger/` (`symbol-map.json`, `build-report.json`) untracked and out of `dist/`.
-- Re-running `npm run bench:threejs --workspace=benchmarks` refreshes metrics and deterministic deobfuscator outputs while preserving an existing `rea-report.md`.
+- **Three.js (`data/games/threejs/`)**: Commit only non-vendor game chunks (`baseline/game.js`, `obfuscated/game.js`, `deobfuscated/*/game.js`, `deobfuscated/ghidra/*.c`, `deobfuscated/zword/*.txt`), `metrics.json`, `ghidra-metrics.json`, `zword-metrics.json`, `challenges.md`, `rea-report.md`, `ghidra-report.md`, and `zword-report.md`.
+- **Godot C++ (`data/games/godot/`)**: Commit only text/JSON evaluation artifacts (`metrics.json`, `challenges.md`, `ghidra-metrics.json`, `ghidra-report.md`, `zword-metrics.json`, `zword-report.md`, `deobfuscated/ghidra/*.c`, `deobfuscated/zword/*.txt`) — **never** commit compiled `.dylib`/`.so`/`.dll`/`.o` binaries.
+- Keep `.fogger/` (`symbol-map.json`, `build-report.json`, `execution-plan.json`), `.tools/`, `build/`, `bin/`, and `.godot/` untracked and out of `dist/`.
+- Re-running `npm run bench:all --workspace=benchmarks` refreshes Three.js metrics and deterministic deobfuscator outputs while preserving existing `rea-report.md` files; re-running `npm run bench:godot --workspace=benchmarks` rebuilds `vault-breaker` and refreshes the ARM64 Ghidra + Zword corpus.
 - When running `synchrony` (`deobfuscator`) against ESM chunks, strip leading vendor `import` lines first (handled in `benchmarks/src/run-threejs-bench.ts`) because `synchrony`'s internal `eslint-scope` runs in script mode.

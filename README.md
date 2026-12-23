@@ -14,12 +14,18 @@
 
 ### Prerequisites & Build
 
-Requires Rust (`cargo`) and Node.js (`npm`).
+Requires Rust (`cargo`) and Node.js (`npm`) for JS/Three.js, plus LLVM Clang + CMake (and optionally Godot 4) for C++/Godot:
 
 ```bash
 cargo build --workspace
 npm install --ignore-scripts   # avoids optional native isolated-vm build on Node 26+
 npm run build:js
+
+# Optional: build the C++/Godot LLVM New Pass Manager plugin (macOS: Homebrew LLVM, not Apple Clang)
+cmake -S plugins/fogger-cpp -B plugins/fogger-cpp/build \
+  -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang \
+  -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++
+cmake --build plugins/fogger-cpp/build -j 4
 ```
 
 ### 1. Configure Tiers (`fogger.toml`)
@@ -88,7 +94,14 @@ cmake --build plugins/fogger-cpp/build -j 4
 
 Annotate C++ functions with `FOGGER_HOT` / `FOGGER_STANDARD` / `FOGGER_CRITICAL` / `FOGGER_KEEP_EXPORT` from `plugins/fogger-cpp/include/fogger.hpp`, configure `fogger.toml` (`language = "cpp"`, `[cpp].keep_exports = ["*_library_init"]`), and integrate via either:
 - **CMake** (`Fogger.cmake`): `fogger_protect_target(my_gdextension CONFIG fogger.toml)`
-- **SCons / Make / CLI** (`fogger-cxx`, pure Rust — zero Node.js dependency): `CXX=./target/debug/fogger-cxx scons ...`
+- **SCons / Make / CLI** (`fogger-cxx` or `fogger cxx -- ...`, pure Rust — zero Node.js dependency): `CXX=./target/debug/fogger-cxx scons ...`
+
+Try the playable Godot 4.8 example game with its obfuscated GDExtension:
+
+```bash
+npm run bench:godot --workspace=benchmarks
+godot --path examples/games/godot/vault-breaker
+```
 
 ### 4. Standalone CLI & Adversarial Pass Tuning
 
@@ -131,11 +144,12 @@ Paste the winning `[tuning]` block into `fogger.toml` (`mba_nonlinear_pct`, `cff
 
 ## Resistance Report (Alpha Evaluation Data)
 
-Benchmarked on **two Three.js testbeds**:
+Benchmarked on **three game testbeds** across **Three.js (JS + WASM)** and **Godot 4 (C++ ARM64 GDExtension)**:
 1. [`examples/games/threejs/orbital-dodge`](./examples/games/threejs/orbital-dodge) — arcade space dodger (600-instance `InstancedMesh` hot loop, custom GLSL `ShaderMaterial`, 3 `critical` anti-cheat targets).
 2. [`examples/games/threejs/dead-district`](./examples/games/threejs/dead-district) — 3D zombie city FPS (urban AABB skyline, 15s escalating waves, 5 droppable weapons with infinite-reserve magazine reloads, custom GLSL drop beacons, 4 `critical` WASM+VM anti-cheat targets).
+3. [`examples/games/godot/vault-breaker`](./examples/games/godot/vault-breaker) — Godot 4.8 2D arcade game backed by a native C++ GDExtension (`VaultBreakerCore`, 500-entity `hot` physics, `standard` combat, `critical` float damage + LCG drops + sealed leaderboard).
 
-Full corpus artifacts live in [`data/games/threejs/`](./data/games/threejs/).
+Full corpus artifacts live in [`data/games/threejs/`](./data/games/threejs/) and [`data/games/godot/`](./data/games/godot/).
 
 <p align="center">
   <img src="./docs/assets/chart-perf-vs-protection.svg" alt="60 FPS frame budget impact (+0.031 ms with sync WebAssembly) vs static secret leak reduction from Baseline to Fogger v5" width="100%" />
@@ -193,7 +207,7 @@ Playable Godot 4.8 2D arcade game ([`examples/games/godot/vault-breaker`](./exam
 | [NSA Ghidra 12.0](https://github.com/NationalSecurityAgency/ghidra) (`AARCH64:LE:64:AppleSilicon`) | **`11` leaks** (`K9X2M7Q4R8T3W6Z5`, `18.5`, `1.85`, `0.37`, `0.024`, `0x5a3c9e17`, C++ names) | **`0` leaks / `0` internal symbols** (`2 042` instr +90%, `45.6 KB` C, `4.23 s`) | Secrets, floats & C++ names blocked ([`ghidra-report.md`](./data/games/godot/vault-breaker/v1-default/ghidra-report.md)) |
 | [`sai2fast/zword`](https://github.com/sai2fast/zword) (`v0.2.4`, ARM64 Mach-O) | `2` string XREFs, `39` symbols, `6` leaks, full C++ formula | **`0` string hits**, `18` symbols, **`0` leaks**, halted at `__jump_indirect` CFF (`144 ms`) | CFG & secrets blocked ([`zword-report.md`](./data/games/godot/vault-breaker/v1-default/zword-report.md)) |
 
-> **Alpha Caveat:** Passing `webcrack`, `synchrony`, static Ghidra, and static Zword confirms resistance against automated structural deobfuscators and static binary scanning, not against determined dynamic debugging or runtime memory/VM tracing (Ghidra and Zword recover the obfuscated control-flow/stack skeleton once an attacker hooks `WebAssembly.Module` at runtime, though secrets, GLSL, and `global[1]`-masked constants remain opaque). Re-run both corpora with `npm run bench:all --workspace=benchmarks`, Ghidra Headless with `bash benchmarks/scripts/setup-ghidra.sh && npm run bench:ghidra --workspace=benchmarks`, Zword with `bash benchmarks/scripts/setup-zword.sh && npm run bench:zword --workspace=benchmarks`, and the Playwright WebGL/FPS checks with `npm run bench:fps --workspace=benchmarks` / `npm run bench:fps:dead-district --workspace=benchmarks` (after `npx playwright install chromium`).
+> **Alpha Caveat:** Passing `webcrack`, `synchrony`, static Ghidra, and static Zword confirms resistance against automated structural deobfuscators and static binary scanning, not against determined dynamic debugging or runtime memory/VM tracing (on JS/WASM, Ghidra and Zword recover the obfuscated CFF/stack skeleton after hooking `WebAssembly.Module` at runtime; on native ARM64 C++, both tools fail to recover the CFF jump table and find 0 secret/float/symbol leaks, though a live debugger like `lldb` can still step through execution). Re-run the Three.js corpora with `npm run bench:all --workspace=benchmarks`, Ghidra WASM with `bash benchmarks/scripts/setup-ghidra.sh && npm run bench:ghidra --workspace=benchmarks`, Zword WASM with `bash benchmarks/scripts/setup-zword.sh && npm run bench:zword --workspace=benchmarks`, the Godot 4 C++ ARM64 benchmark (equivalence + Godot headless + Ghidra + Zword) with `npm run bench:godot --workspace=benchmarks`, and the Playwright WebGL/FPS checks with `npm run bench:fps --workspace=benchmarks` / `npm run bench:fps:dead-district --workspace=benchmarks` (after `npx playwright install chromium`).
 
 ---
 
