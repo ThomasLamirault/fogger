@@ -36,7 +36,7 @@ Test behavior through these 5 public seams rather than internal helpers:
 2. **Seam 2 (`plugins/fogger-js`)**: `transformModule(code, filename, plan, tier)` (semantic equivalence via native ESM `data:` import across all 4 Tiers, GLSL `#include`/uniform retention, VM bytecode + checksum tamper failure, strict vs `ast` fallback) and `worker.ts` NDJSON stdio protocol.
 3. **Seam 3 (`plugins/vite-plugin-fogger`)**: Real `vite.build()` verifying single `fogger plan`, `vendor-three` isolation, `@fogger:hot` Directive survival in `.ts`, MBA/VM survival, and `.fogger/symbol-map.json` kept out of `dist/`.
 4. **Seam 4 (`examples/games/threejs/orbital-dodge` & `examples/games/threejs/dead-district`)**: Deterministic functional equivalence on `critical` WASM/VM targets + gameplay simulation + GLSL shaders (`vitest`), plus headless WebGL/FPS delta (`benchmarks/src/bench-fps.ts --game <orbital-dodge|dead-district>`).
-5. **Seam 5 (`benchmarks`)**: `runThreejsBenchmark` verifying corpus layout for both `orbital-dodge` and `dead-district`, absence of `vendor-three` in `data/`, and zero plaintext secret/WASM-magic leaks after `webcrack` and `synchrony`; plus `runAdversarialTuner` (`benchmarks/src/tune-adversarial.ts`) verifying Acoda-style evolutionary `[tuning]` optimization via `FOGGER_TUNING_JSON` → `fogger plan --tuning-json` and `analyzeChunkComplexity`.
+5. **Seam 5 (`benchmarks`)**: `runThreejsBenchmark` verifying corpus layout for both `orbital-dodge` and `dead-district`, absence of `vendor-three` in `data/`, and zero plaintext secret/WASM-magic leaks after `webcrack` and `synchrony`; `runGhidraBenchmark` (`benchmarks/tests/ghidra.test.ts`, with `benchmarks/ghidra/ExportDecompiledC.java` and `.tools/ghidra` installed via `benchmarks/scripts/setup-ghidra.sh`) verifying static `.wasm` blocking, dynamic `WebAssembly.Module` dump inspection, and real NSA Ghidra 12.0 Headless (`Wasm:LE:32:default`) decompilation with zero secret/float/symbol leaks on both games; plus `runAdversarialTuner` (`benchmarks/src/tune-adversarial.ts`) verifying Acoda-style evolutionary `[tuning]` optimization via `FOGGER_TUNING_JSON` → `fogger plan --tuning-json` and `analyzeChunkComplexity`.
 
 A change is complete when every command below exits 0:
 
@@ -50,7 +50,7 @@ npm run test:js
 
 ## Evaluation Corpus Rules (`data/games/threejs/`)
 
-- Commit only non-vendor game chunks (`baseline/game.js`, `obfuscated/game.js`, `deobfuscated/*/game.js`), `metrics.json`, `challenges.md`, and `rea-report.md`.
+- Commit only non-vendor game chunks (`baseline/game.js`, `obfuscated/game.js`, `deobfuscated/*/game.js`, `deobfuscated/ghidra/*.c`), `metrics.json`, `ghidra-metrics.json`, `challenges.md`, `rea-report.md`, and `ghidra-report.md`.
 - Keep `.fogger/` (`symbol-map.json`, `build-report.json`) untracked and out of `dist/`.
 - Re-running `npm run bench:threejs --workspace=benchmarks` refreshes metrics and deterministic deobfuscator outputs while preserving an existing `rea-report.md`.
 - When running `synchrony` (`deobfuscator`) against ESM chunks, strip leading vendor `import` lines first (handled in `benchmarks/src/run-threejs-bench.ts`) because `synchrony`'s internal `eslint-scope` runs in script mode.

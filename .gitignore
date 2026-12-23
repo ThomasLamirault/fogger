@@ -9,6 +9,9 @@ node_modules/
 # Fogger private build artifacts (Symbol Maps, build reports)
 .fogger/
 
+# Local third-party RE toolchains (e.g., Ghidra headless)
+.tools/
+
 # OS / Editor
 .DS_Store
 *.swp
