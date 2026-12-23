@@ -1,0 +1,169 @@
+/* Zword WebAssembly Pseudocode: module-1.wasm | Engine: zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin) | Format: wasm */
+
+// Function #0 (export "zd") (i32) -> (i32) [complete, 136 ops]
+push(global[0]);
+if L1(0, 0, pop()) {
+  push(u32(0x00000001));
+  return_values(1);
+}
+push(local[0]);
+push(local[0]);
+push(u32(0x00000001));
+replace(2, i32_add(top(1), top(0)));
+replace(2, i32_mul(top(1), top(0)));
+push(u32(0x00000001));
+replace(2, i32_and(top(1), top(0)));
+if L12(0, 0, pop()) {
+  push(u32(0x00000000));
+  return_values(1);
+}
+push(u32(0x00000000));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+push(u32(0x00000079));
+replace(2, i32_xor(top(1), top(0)));
+push(local[0]);
+replace(2, i32_xor(top(1), top(0)));
+push(u32(0x000000ff));
+replace(2, i32_and(top(1), top(0)));
+local[2] = pop();
+push(u32(0x00000001));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+push(u32(0x000000c3));
+replace(2, i32_xor(top(1), top(0)));
+push(local[0]);
+push(u32(0x00000001));
+replace(2, i32_shr_u(top(1), top(0)));
+push(u32(0x000000ff));
+replace(2, i32_and(top(1), top(0)));
+replace(2, i32_xor(top(1), top(0)));
+push(u32(0x000000ff));
+replace(2, i32_and(top(1), top(0)));
+local[3] = pop();
+push(u32(0x00000000));
+local[1] = pop();
+block L40(0, 0) {
+  loop L41(0, 0) {
+    push(local[1]);
+    push(u32(0x000003ed));
+    replace(2, i32_ge_u(top(1), top(0)));
+    if (pop()) break_to(L40);
+    push(local[1]);
+    push(local[1]);
+    push(u32(0x00000002));
+    replace(2, i32_add(top(1), top(0)));
+    replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+    push(local[2]);
+    replace(2, i32_xor(top(1), top(0)));
+    local[4] = top(0);
+    i32_store8(memory[0], top(1), u64(0x0000000000000000), top(0)); pop_n(2);
+    push(local[2]);
+    push(local[4]);
+    replace(2, i32_xor(top(1), top(0)));
+    push(local[3]);
+    replace(2, i32_mul(top(1), top(0)));
+    push(local[1]);
+    push(u32(0x0000001f));
+    replace(2, i32_and(top(1), top(0)));
+    replace(2, i32_add(top(1), top(0)));
+    push(u32(0x00000001));
+    replace(2, i32_add(top(1), top(0)));
+    push(u32(0x000000ff));
+    replace(2, i32_and(top(1), top(0)));
+    local[2] = pop();
+    push(local[1]);
+    push(u32(0x00000001));
+    replace(2, i32_add(top(1), top(0)));
+    local[1] = pop();
+    continue_at(L41);
+  }
+}
+push(u32(0x00000000));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+push(u32(0x00000018));
+replace(2, i32_shl(top(1), top(0)));
+push(u32(0x00000001));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+push(u32(0x00000010));
+replace(2, i32_shl(top(1), top(0)));
+replace(2, i32_or(top(1), top(0)));
+push(u32(0x00000002));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+push(u32(0x00000008));
+replace(2, i32_shl(top(1), top(0)));
+replace(2, i32_or(top(1), top(0)));
+push(u32(0x00000003));
+replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+replace(2, i32_or(top(1), top(0)));
+local[5] = pop();
+push(u32(0xe98fd71f));
+local[4] = pop();
+push(u32(0x00000004));
+local[1] = pop();
+block L98(0, 0) {
+  loop L99(0, 0) {
+    push(local[1]);
+    push(u32(0x000003ed));
+    replace(2, i32_ge_u(top(1), top(0)));
+    if (pop()) break_to(L98);
+    push(local[4]);
+    push(local[1]);
+    replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+    replace(2, i32_xor(top(1), top(0)));
+    push(u32(0xf63a2103));
+    replace(2, i32_mul(top(1), top(0)));
+    local[4] = pop();
+    push(local[1]);
+    push(u32(0x00000001));
+    replace(2, i32_add(top(1), top(0)));
+    local[1] = pop();
+    continue_at(L99);
+  }
+}
+push(local[4]);
+push(local[5]);
+replace(2, i32_ne(top(1), top(0)));
+if L121(0, 0, pop()) {
+  push(u32(0x00000000));
+  return_values(1);
+}
+push(local[0]);
+replace(1, i64_extend_i32_u(top(0)));
+push(u64(0x51e2a863a92acad9));
+replace(2, i64_mul(top(1), top(0)));
+push(u64(0x950dd3f7feb5a1ef));
+replace(2, i64_xor(top(1), top(0)));
+global[1] = pop();
+push(u32(0x00000001));
+global[0] = pop();
+push(u32(0x00000001));
+return_values(1);
+
+// Function #1 (export "ay") (i32, i32) -> (i32) [complete, 28 ops]
+push(global[0]);
+replace(1, i32_eqz(top(0)));
+if L2(0, 0, pop()) {
+  trap();
+}
+push(local[1]);
+push(local[1]);
+push(u32(0x00000001));
+replace(2, i32_add(top(1), top(0)));
+replace(2, i32_mul(top(1), top(0)));
+push(u32(0x00000001));
+replace(2, i32_and(top(1), top(0)));
+if L12(0, 0, pop()) {
+  push(u32(0x00000000));
+  return_values(1);
+}
+push(local[0]);
+push(u32(0x0000002f));
+push(local[1]);
+push(u32(0x0000002b));
+replace(2, i32_mul(top(1), top(0)));
+replace(2, i32_add(top(1), top(0)));
+push(u32(0x000000ff));
+replace(2, i32_and(top(1), top(0)));
+replace(2, i32_xor(top(1), top(0)));
+push(u32(0x000000ff));
+replace(2, i32_and(top(1), top(0)));
+return_values(1);

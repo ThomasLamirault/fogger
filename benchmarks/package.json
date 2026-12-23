@@ -13,6 +13,7 @@
     "bench:fps": "tsc -p tsconfig.json && node dist/bench-fps.js",
     "bench:fps:dead-district": "tsc -p tsconfig.json && node dist/bench-fps.js --game dead-district",
     "bench:ghidra": "tsc -p tsconfig.json && node dist/run-ghidra-bench.js",
+    "bench:zword": "tsc -p tsconfig.json && node dist/run-zword-bench.js",
     "tune:threejs": "tsc -p tsconfig.json && node dist/tune-adversarial.js"
   },
   "dependencies": {

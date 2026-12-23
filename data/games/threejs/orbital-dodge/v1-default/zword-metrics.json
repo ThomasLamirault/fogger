@@ -1,0 +1,132 @@
+{
+  "game": "orbital-dodge",
+  "profile": "v1-default",
+  "zword_bin": "/Users/thomaslamirault/Workspaces/WorkspaceDev/fogger/.tools/zword/zword-v0.2.4/zword",
+  "zword_version": "zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin)",
+  "static_wasm_magic_found": false,
+  "static_zword_inspect_kind": "unknown",
+  "extracted_wasm_count": 2,
+  "total_zword_wall_ms": 123.43,
+  "total_zword_sweep_ms": 74.46,
+  "total_leaked_markers": 0,
+  "modules": [
+    {
+      "wasm_file": "module-0.wasm",
+      "wasm_bytes": 1486,
+      "inspection": {
+        "index": 0,
+        "filename": "module-0.wasm",
+        "bytes": 1486,
+        "under_chromium_4kb_sync_limit": true,
+        "has_name_section": false,
+        "plaintext_float_leaks": [],
+        "plaintext_string_leaks": [],
+        "export_names": [
+          "cj",
+          "aw",
+          "rt",
+          "bn"
+        ]
+      },
+      "zword_available": true,
+      "zword_inspect_kind": "wasm",
+      "zword_inspect_ms": 2.16,
+      "zword_sweep_executed": true,
+      "zword_store_sandbox_blocked": false,
+      "zword_wall_ms": 65.99,
+      "zword_sweep_ms": 39.17,
+      "function_count": 3,
+      "complete_count": 3,
+      "partial_count": 0,
+      "unsupported_count": 0,
+      "failed_count": 0,
+      "total_operators": 289,
+      "unmodeled_operators": 0,
+      "leaked_markers_in_pseudocode": [],
+      "pseudocode_bytes": 8314,
+      "functions": [
+        {
+          "index": 0,
+          "export_name": "aw",
+          "status": "complete",
+          "body_bytes": 270,
+          "operator_count": 136,
+          "unmodeled_operator_count": 0,
+          "pseudocode_lines": 136
+        },
+        {
+          "index": 1,
+          "export_name": "rt",
+          "status": "complete",
+          "body_bytes": 46,
+          "operator_count": 28,
+          "unmodeled_operator_count": 0,
+          "pseudocode_lines": 28
+        },
+        {
+          "index": 2,
+          "export_name": "bn",
+          "status": "complete",
+          "body_bytes": 285,
+          "operator_count": 125,
+          "unmodeled_operator_count": 0,
+          "pseudocode_lines": 125
+        }
+      ]
+    },
+    {
+      "wasm_file": "module-1.wasm",
+      "wasm_bytes": 1392,
+      "inspection": {
+        "index": 1,
+        "filename": "module-1.wasm",
+        "bytes": 1392,
+        "under_chromium_4kb_sync_limit": true,
+        "has_name_section": false,
+        "plaintext_float_leaks": [],
+        "plaintext_string_leaks": [],
+        "export_names": [
+          "jp",
+          "rc",
+          "of"
+        ]
+      },
+      "zword_available": true,
+      "zword_inspect_kind": "wasm",
+      "zword_inspect_ms": 2.08,
+      "zword_sweep_executed": true,
+      "zword_store_sandbox_blocked": false,
+      "zword_wall_ms": 57.44,
+      "zword_sweep_ms": 35.29,
+      "function_count": 2,
+      "complete_count": 2,
+      "partial_count": 0,
+      "unsupported_count": 0,
+      "failed_count": 0,
+      "total_operators": 164,
+      "unmodeled_operators": 0,
+      "leaked_markers_in_pseudocode": [],
+      "pseudocode_bytes": 4791,
+      "functions": [
+        {
+          "index": 0,
+          "export_name": "rc",
+          "status": "complete",
+          "body_bytes": 271,
+          "operator_count": 136,
+          "unmodeled_operator_count": 0,
+          "pseudocode_lines": 136
+        },
+        {
+          "index": 1,
+          "export_name": "of",
+          "status": "complete",
+          "body_bytes": 46,
+          "operator_count": 28,
+          "unmodeled_operator_count": 0,
+          "pseudocode_lines": 28
+        }
+      ]
+    }
+  ]
+}

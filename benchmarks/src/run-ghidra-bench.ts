@@ -61,13 +61,13 @@ export interface GhidraGameReport {
   modules: GhidraModuleReport[];
 }
 
-interface GameGhidraSpec {
+export interface GameGhidraSpec {
   id: ThreejsGameId;
   secretMarkers: string[];
   secretFloats: number[];
 }
 
-const GAME_GHIDRA_SPECS: Record<ThreejsGameId, GameGhidraSpec> = {
+export const GAME_GHIDRA_SPECS: Record<ThreejsGameId, GameGhidraSpec> = {
   "orbital-dodge": {
     id: "orbital-dodge",
     secretMarkers: [
