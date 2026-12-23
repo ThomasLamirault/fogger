@@ -5,90 +5,90 @@
   "ghidra_wasm_plugin_installed": true,
   "static_wasm_magic_found": false,
   "extracted_wasm_count": 2,
-  "total_ghidra_wall_ms": 7837,
+  "total_ghidra_wall_ms": 7962,
   "total_leaked_markers": 0,
   "modules": [
     {
       "wasm_file": "module-0.wasm",
-      "wasm_bytes": 2121,
+      "wasm_bytes": 3094,
       "inspection": {
         "index": 0,
         "filename": "module-0.wasm",
-        "bytes": 2121,
+        "bytes": 3094,
         "under_chromium_4kb_sync_limit": true,
         "has_name_section": false,
         "plaintext_float_leaks": [],
         "plaintext_string_leaks": [],
         "export_names": [
-          "kv",
-          "ea",
-          "tu",
+          "qz",
+          "ev",
+          "vt",
           "vb",
-          "ux",
-          "ek"
+          "bv",
+          "em"
         ]
       },
       "ghidra_available": true,
-      "ghidra_wall_ms": 3969,
-      "ghidra_decompile_ms": 49,
+      "ghidra_wall_ms": 4095,
+      "ghidra_decompile_ms": 77,
       "language_id": "Wasm:LE:32:default",
-      "instruction_count": 691,
+      "instruction_count": 1131,
       "function_count": 5,
       "decompiled_count": 5,
       "failed_count": 0,
       "defined_strings": [],
       "leaked_markers_in_decompiled_c": [],
-      "decompiled_c_bytes": 5559,
+      "decompiled_c_bytes": 11799,
       "functions": [
         {
-          "name": "ea",
+          "name": "ev",
           "entry": "ram:80000066",
-          "size": 271,
-          "decompile_ms": 29,
+          "size": 457,
+          "decompile_ms": 44,
           "success": true,
-          "c_lines": 31
+          "c_lines": 82
         },
         {
-          "name": "tu",
-          "entry": "ram:80000176",
-          "size": 46,
+          "name": "vt",
+          "entry": "ram:80000230",
+          "size": 64,
           "decompile_ms": 3,
           "success": true,
-          "c_lines": 14
+          "c_lines": 15
         },
         {
           "name": "vb",
-          "entry": "ram:800001a6",
-          "size": 375,
-          "decompile_ms": 6,
+          "entry": "ram:80000272",
+          "size": 632,
+          "decompile_ms": 12,
           "success": true,
-          "c_lines": 35
+          "c_lines": 98
         },
         {
-          "name": "ux",
-          "entry": "ram:8000031f",
-          "size": 366,
-          "decompile_ms": 5,
+          "name": "bv",
+          "entry": "ram:800004ec",
+          "size": 619,
+          "decompile_ms": 9,
           "success": true,
-          "c_lines": 30
+          "c_lines": 91
         },
         {
-          "name": "ek",
-          "entry": "ram:8000048f",
-          "size": 469,
-          "decompile_ms": 6,
+          "name": "em",
+          "entry": "ram:80000759",
+          "size": 717,
+          "decompile_ms": 9,
           "success": true,
-          "c_lines": 47
+          "c_lines": 99
         }
       ]
     },
     {
       "wasm_file": "module-1.wasm",
-      "wasm_bytes": 1404,
+      "wasm_bytes": 1610,
       "inspection": {
         "index": 1,
         "filename": "module-1.wasm",
-        "bytes": 1404,
+        "bytes": 1610,
         "under_chromium_4kb_sync_limit": true,
         "has_name_section": false,
         "plaintext_float_leaks": [],
@@ -100,32 +100,32 @@
         ]
       },
       "ghidra_available": true,
-      "ghidra_wall_ms": 3868,
-      "ghidra_decompile_ms": 38,
+      "ghidra_wall_ms": 3867,
+      "ghidra_decompile_ms": 26,
       "language_id": "Wasm:LE:32:default",
-      "instruction_count": 167,
+      "instruction_count": 256,
       "function_count": 2,
       "decompiled_count": 2,
       "failed_count": 0,
       "defined_strings": [],
       "leaked_markers_in_decompiled_c": [],
-      "decompiled_c_bytes": 1414,
+      "decompiled_c_bytes": 2644,
       "functions": [
         {
           "name": "zd",
           "entry": "ram:80000045",
-          "size": 272,
-          "decompile_ms": 35,
+          "size": 459,
+          "decompile_ms": 23,
           "success": true,
-          "c_lines": 31
+          "c_lines": 82
         },
         {
           "name": "ay",
-          "entry": "ram:80000156",
-          "size": 45,
+          "entry": "ram:80000211",
+          "size": 64,
           "decompile_ms": 3,
           "success": true,
-          "c_lines": 14
+          "c_lines": 15
         }
       ]
     }

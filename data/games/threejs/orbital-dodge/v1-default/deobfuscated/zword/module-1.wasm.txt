@@ -1,144 +1,216 @@
 /* Zword WebAssembly Pseudocode: module-1.wasm | Engine: zword 0.2.4 (commit 69f50a754054, aarch64-apple-darwin) | Format: wasm */
 
-// Function #0 (export "rc") (i32) -> (i32) [complete, 136 ops]
+// Function #0 (export "rc") (i32) -> (i32) [complete, 208 ops]
 push(global[0]);
 if L1(0, 0, pop()) {
   push(u32(0x00000001));
   return_values(1);
 }
-push(local[0]);
-push(local[0]);
-push(u32(0x00000001));
-replace(2, i32_add(top(1), top(0)));
-replace(2, i32_mul(top(1), top(0)));
-push(u32(0x00000001));
-replace(2, i32_and(top(1), top(0)));
-if L12(0, 0, pop()) {
-  push(u32(0x00000000));
-  return_values(1);
-}
-push(u32(0x00000000));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-push(u32(0x000000a4));
-replace(2, i32_xor(top(1), top(0)));
-push(local[0]);
-replace(2, i32_xor(top(1), top(0)));
-push(u32(0x000000ff));
-replace(2, i32_and(top(1), top(0)));
-local[2] = pop();
-push(u32(0x00000001));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-push(u32(0x000000c4));
-replace(2, i32_xor(top(1), top(0)));
-push(local[0]);
-push(u32(0x00000001));
-replace(2, i32_shr_u(top(1), top(0)));
-push(u32(0x000000ff));
-replace(2, i32_and(top(1), top(0)));
-replace(2, i32_xor(top(1), top(0)));
-push(u32(0x000000ff));
-replace(2, i32_and(top(1), top(0)));
-local[3] = pop();
-push(u32(0x00000000));
-local[1] = pop();
-block L40(0, 0) {
-  loop L41(0, 0) {
-    push(local[1]);
-    push(u32(0x000003e1));
-    replace(2, i32_ge_u(top(1), top(0)));
-    if (pop()) break_to(L40);
-    push(local[1]);
-    push(local[1]);
-    push(u32(0x00000002));
+push(u32(0x9e123750));
+local[6] = pop();
+loop L7(0, 0) {
+  block L8(0, 0) {
+    block L9(0, 0) {
+      block L10(0, 0) {
+        block L11(0, 0) {
+          block L12(0, 0) {
+            block L13(0, 0) {
+              block L14(0, 0) {
+                block L15(0, 0) {
+                  block L16(0, 0) {
+                    push(local[6]);
+                    push(global[0]);
+                    push(u32(0x2144f3d1));
+                    replace(2, i32_mul(top(1), top(0)));
+                    push(u32(0xedcee091));
+                    replace(2, i32_xor(top(1), top(0)));
+                    replace(2, i32_xor(top(1), top(0)));
+                    push(u32(0x367b14ad));
+                    replace(2, i32_mul(top(1), top(0)));
+                    push(u32(0x132c1e9a));
+                    replace(2, i32_add(top(1), top(0)));
+                    branch_table(pop(), [L16, L15, L14, L13, L12, L11, L10, L9], L8);
+                  }
+                  push(u32(0x00000000));
+                  replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+                  push(u32(0x000000a4));
+                  replace(2, i32_xor(top(1), top(0)));
+                  push(local[0]);
+                  replace(2, i32_xor(top(1), top(0)));
+                  push(u32(0x000000ff));
+                  replace(2, i32_and(top(1), top(0)));
+                  local[2] = pop();
+                  push(u32(0x00000001));
+                  replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+                  push(u32(0x000000c4));
+                  replace(2, i32_xor(top(1), top(0)));
+                  push(local[0]);
+                  push(u32(0x00000001));
+                  replace(2, i32_shr_u(top(1), top(0)));
+                  push(u32(0x000000ff));
+                  replace(2, i32_and(top(1), top(0)));
+                  replace(2, i32_xor(top(1), top(0)));
+                  push(u32(0x000000ff));
+                  replace(2, i32_and(top(1), top(0)));
+                  local[3] = pop();
+                  push(u32(0x00000000));
+                  local[1] = pop();
+                  push(local[6]);
+                  push(u32(0xc84f61b6));
+                  replace(2, i32_xor(top(1), top(0)));
+                  local[6] = pop();
+                  continue_at(L7);
+                }
+                push(local[4]);
+                push(u32(0x738002ee));
+                replace(2, i32_xor(top(1), top(0)));
+                push(u32(0x00253529));
+                replace(2, i32_mul(top(1), top(0)));
+                local[4] = pop();
+                push(local[6]);
+                push(u32(0x5cb2b6b1));
+                replace(2, i32_xor(top(1), top(0)));
+                local[6] = pop();
+                continue_at(L7);
+              }
+              block L72(0, 0) {
+                loop L73(0, 0) {
+                  push(local[1]);
+                  push(u32(0x000003e1));
+                  replace(2, i32_ge_u(top(1), top(0)));
+                  if (pop()) break_to(L72);
+                  push(local[1]);
+                  push(local[1]);
+                  push(u32(0x00000002));
+                  replace(2, i32_add(top(1), top(0)));
+                  replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+                  push(local[2]);
+                  replace(2, i32_xor(top(1), top(0)));
+                  local[4] = top(0);
+                  i32_store8(memory[0], top(1), u64(0x0000000000000000), top(0)); pop_n(2);
+                  push(local[2]);
+                  push(local[4]);
+                  replace(2, i32_xor(top(1), top(0)));
+                  push(local[3]);
+                  replace(2, i32_mul(top(1), top(0)));
+                  push(local[1]);
+                  push(u32(0x0000001f));
+                  replace(2, i32_and(top(1), top(0)));
+                  replace(2, i32_add(top(1), top(0)));
+                  push(u32(0x00000001));
+                  replace(2, i32_add(top(1), top(0)));
+                  push(u32(0x000000ff));
+                  replace(2, i32_and(top(1), top(0)));
+                  local[2] = pop();
+                  push(local[1]);
+                  push(u32(0x00000001));
+                  replace(2, i32_add(top(1), top(0)));
+                  local[1] = pop();
+                  continue_at(L73);
+                }
+              }
+              push(local[6]);
+              push(u32(0x9c3cb725));
+              replace(2, i32_xor(top(1), top(0)));
+              local[6] = pop();
+              continue_at(L7);
+            }
+            push(u32(0x00000000));
+            replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+            push(u32(0x00000018));
+            replace(2, i32_shl(top(1), top(0)));
+            push(u32(0x00000001));
+            replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+            push(u32(0x00000010));
+            replace(2, i32_shl(top(1), top(0)));
+            replace(2, i32_or(top(1), top(0)));
+            push(u32(0x00000002));
+            replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+            push(u32(0x00000008));
+            replace(2, i32_shl(top(1), top(0)));
+            replace(2, i32_or(top(1), top(0)));
+            push(u32(0x00000003));
+            replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+            replace(2, i32_or(top(1), top(0)));
+            local[5] = pop();
+            push(u32(0x66d78557));
+            local[4] = pop();
+            push(u32(0x00000004));
+            local[1] = pop();
+            push(local[6]);
+            push(u32(0x48cae25a));
+            replace(2, i32_xor(top(1), top(0)));
+            local[6] = pop();
+            continue_at(L7);
+          }
+          push(u32(0x00000000));
+          return_values(1);
+        }
+        block L145(0, 0) {
+          loop L146(0, 0) {
+            push(local[1]);
+            push(u32(0x000003e1));
+            replace(2, i32_ge_u(top(1), top(0)));
+            if (pop()) break_to(L145);
+            push(local[4]);
+            push(local[1]);
+            replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+            replace(2, i32_xor(top(1), top(0)));
+            push(u32(0xe4be0bd5));
+            replace(2, i32_mul(top(1), top(0)));
+            local[4] = pop();
+            push(local[1]);
+            push(u32(0x00000001));
+            replace(2, i32_add(top(1), top(0)));
+            local[1] = pop();
+            continue_at(L146);
+          }
+        }
+        push(local[6]);
+        push(u32(0xec2f7325));
+        push(u32(0xa46491eb));
+        push(local[4]);
+        push(local[5]);
+        replace(2, i32_ne(top(1), top(0)));
+        replace(3, select(top(2), top(1), top(0)));
+        replace(2, i32_xor(top(1), top(0)));
+        local[6] = pop();
+        continue_at(L7);
+      }
+      push(local[0]);
+      replace(1, i64_extend_i32_u(top(0)));
+      push(u64(0x088b446d037e920b));
+      replace(2, i64_mul(top(1), top(0)));
+      push(u64(0x6e47b483eff5be9e));
+      replace(2, i64_xor(top(1), top(0)));
+      global[1] = pop();
+      push(u32(0x00000001));
+      global[0] = pop();
+      push(u32(0x00000001));
+      return_values(1);
+    }
+    push(local[6]);
+    push(u32(0xc4c01a7f));
+    push(u32(0x68e4eb22));
+    push(local[0]);
+    push(local[0]);
+    push(u32(0x00000001));
     replace(2, i32_add(top(1), top(0)));
-    replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-    push(local[2]);
-    replace(2, i32_xor(top(1), top(0)));
-    local[4] = top(0);
-    i32_store8(memory[0], top(1), u64(0x0000000000000000), top(0)); pop_n(2);
-    push(local[2]);
-    push(local[4]);
-    replace(2, i32_xor(top(1), top(0)));
-    push(local[3]);
     replace(2, i32_mul(top(1), top(0)));
-    push(local[1]);
-    push(u32(0x0000001f));
-    replace(2, i32_and(top(1), top(0)));
-    replace(2, i32_add(top(1), top(0)));
     push(u32(0x00000001));
-    replace(2, i32_add(top(1), top(0)));
-    push(u32(0x000000ff));
     replace(2, i32_and(top(1), top(0)));
-    local[2] = pop();
-    push(local[1]);
-    push(u32(0x00000001));
-    replace(2, i32_add(top(1), top(0)));
-    local[1] = pop();
-    continue_at(L41);
-  }
-}
-push(u32(0x00000000));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-push(u32(0x00000018));
-replace(2, i32_shl(top(1), top(0)));
-push(u32(0x00000001));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-push(u32(0x00000010));
-replace(2, i32_shl(top(1), top(0)));
-replace(2, i32_or(top(1), top(0)));
-push(u32(0x00000002));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-push(u32(0x00000008));
-replace(2, i32_shl(top(1), top(0)));
-replace(2, i32_or(top(1), top(0)));
-push(u32(0x00000003));
-replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
-replace(2, i32_or(top(1), top(0)));
-local[5] = pop();
-push(u32(0x66d78557));
-local[4] = pop();
-push(u32(0x00000004));
-local[1] = pop();
-block L98(0, 0) {
-  loop L99(0, 0) {
-    push(local[1]);
-    push(u32(0x000003e1));
-    replace(2, i32_ge_u(top(1), top(0)));
-    if (pop()) break_to(L98);
-    push(local[4]);
-    push(local[1]);
-    replace(1, i32_load8_u(memory[0], top(0), u64(0x0000000000000000)));
+    replace(1, i32_eqz(top(0)));
+    replace(3, select(top(2), top(1), top(0)));
     replace(2, i32_xor(top(1), top(0)));
-    push(u32(0xe4be0bd5));
-    replace(2, i32_mul(top(1), top(0)));
-    local[4] = pop();
-    push(local[1]);
-    push(u32(0x00000001));
-    replace(2, i32_add(top(1), top(0)));
-    local[1] = pop();
-    continue_at(L99);
+    local[6] = pop();
+    continue_at(L7);
   }
+  trap();
 }
-push(local[4]);
-push(local[5]);
-replace(2, i32_ne(top(1), top(0)));
-if L121(0, 0, pop()) {
-  push(u32(0x00000000));
-  return_values(1);
-}
-push(local[0]);
-replace(1, i64_extend_i32_u(top(0)));
-push(u64(0x088b446d037e920b));
-replace(2, i64_mul(top(1), top(0)));
-push(u64(0x6e47b483eff5be9e));
-replace(2, i64_xor(top(1), top(0)));
-global[1] = pop();
-push(u32(0x00000001));
-global[0] = pop();
-push(u32(0x00000001));
+trap();
 return_values(1);
 
-// Function #1 (export "of") (i32, i32) -> (i32) [complete, 28 ops]
+// Function #1 (export "of") (i32, i32) -> (i32) [complete, 36 ops]
 push(global[0]);
 replace(1, i32_eqz(top(0)));
 if L2(0, 0, pop()) {
@@ -156,9 +228,17 @@ if L12(0, 0, pop()) {
   return_values(1);
 }
 push(local[0]);
-push(u32(0x00000097));
+push(global[1]);
+replace(1, i32_wrap_i64(top(0)));
+push(u32(0x29b3979f));
+replace(2, i32_xor(top(1), top(0)));
 push(local[1]);
-push(u32(0x00000027));
+push(global[1]);
+push(u64(0x000000000000002f));
+replace(2, i64_rotl(top(1), top(0)));
+replace(1, i32_wrap_i64(top(0)));
+push(u32(0x85ec14fe));
+replace(2, i32_xor(top(1), top(0)));
 replace(2, i32_mul(top(1), top(0)));
 replace(2, i32_add(top(1), top(0)));
 push(u32(0x000000ff));

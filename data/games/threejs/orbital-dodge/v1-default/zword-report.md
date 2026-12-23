@@ -13,12 +13,12 @@
 
 | Module | WASM Size | Zword Kind | Functions Swept | Wasm Operators | Zword Total Time | Secret / Float / Name Leaks |
 | :--- | ---: | :--- | ---: | ---: | ---: | ---: |
-| `module-0.wasm` | `1486 B` | `wasm` | `3/3` | `289` | `65.99 ms` (sweep `39.17 ms`) | **0** |
-| `module-1.wasm` | `1392 B` | `wasm` | `2/2` | `164` | `57.44 ms` (sweep `35.29 ms`) | **0** |
+| `module-0.wasm` | `1973 B` | `wasm` | `3/3` | `483` | `71.68 ms` (sweep `40.61 ms`) | **0** |
+| `module-1.wasm` | `1596 B` | `wasm` | `2/2` | `244` | `55.42 ms` (sweep `32.77 ms`) | **0** |
 
-- **Total Zword wall-clock time (import + sweep + pseudocode export)**: `123.43 ms` (sweep core: `74.46 ms`)
+- **Total Zword wall-clock time (import + sweep + pseudocode export)**: `127.1 ms` (sweep core: `73.38 ms`)
 - **Total leaked markers in Zword pseudocode**: **`0`**
 - **What Zword recovers vs what holds (and comparison with Ghidra)**:
-  - Written in Rust with no JVM startup cost, Zword sweeps and decompiles every dumped `.wasm` function **over 50x faster** than Ghidra Headless (`123.43 ms` vs ~`7.7 s`).
-  - Zword emits byte-backed stack-machine structured pseudocode (`push(u64(...)); push(u64(rot)); replace(2, i64_rotl(...)); push(global[1]); replace(2, i64_xor(...)); replace(1, f64_reinterpret_i64(...))`) under randomized 2-letter exports (`cj, aw, rt, bn` / `jp, rc, of`).
+  - Written in Rust with no JVM startup cost, Zword sweeps and decompiles every dumped `.wasm` function **over 50x faster** than Ghidra Headless (`127.1 ms` vs ~`7.7 s`).
+  - Zword emits byte-backed stack-machine structured pseudocode (`push(u64(...)); push(u64(rot)); replace(2, i64_rotl(...)); push(global[1]); replace(2, i64_xor(...)); replace(1, f64_reinterpret_i64(...))`) under randomized 2-letter exports (`xs, kx, ls, bn` / `jp, rc, of`).
   - **All secrets, GLSL shaders, VM bytecode, and IEEE-754 thresholds remain blocked**: Zword neither simplifies the `i64_rotl` + `global[1]` XOR masking nor decrypts the CBC Data Section unlocked at runtime via `envMix`.

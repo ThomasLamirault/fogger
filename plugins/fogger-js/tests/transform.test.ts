@@ -636,4 +636,51 @@ describe("fogger-js transformModule seam", () => {
     expect(obfJs.calculateDamage(0.4, 15, 10)).toBe(orig.calculateDamage(0.4, 15, 10));
     expect(obfJs.signScore(730, 2)).toBe(orig.signScore(730, 2));
   });
+
+  it("flattens direct WASM control flow (if/else/for/while) via br_table + select CFF with bit-exact semantics", async () => {
+    const source = `
+      /* @fogger:critical */
+      export function computeWaveScore(waves, hits, bonus) {
+        let total = 0;
+        let i = 0;
+        while (i < waves) {
+          if (i % 2 === 0) {
+            total += (i + 1) * 15.5;
+          } else {
+            total += (i + 1) * 9.25;
+          }
+          i++;
+        }
+        for (let h = 0; h < hits; h++) {
+          total = Math.floor(total + bonus * 1.35);
+        }
+        return total > 500 ? 500 : total;
+      }
+    `;
+
+    const res = transformModule(
+      source,
+      "src/wasm-cff.js",
+      makePlan({ vm_backend: "wasm" }),
+      "critical"
+    );
+    expect(res.symbol_map.some((s) => s.original === "computeWaveScore" && s.kind === "wasm_function")).toBe(true);
+
+    const orig = await evalExports<{
+      computeWaveScore: (w: number, h: number, b: number) => number;
+    }>(source);
+    const obf = await evalExports<{
+      computeWaveScore: (w: number, h: number, b: number) => number;
+    }>(res.code);
+
+    for (const [w, h, b] of [
+      [0, 0, 10],
+      [1, 3, 7],
+      [5, 4, 12],
+      [12, 8, 25],
+      [25, 10, 40],
+    ]) {
+      expect(obf.computeWaveScore(w, h, b)).toBe(orig.computeWaveScore(w, h, b));
+    }
+  });
 });

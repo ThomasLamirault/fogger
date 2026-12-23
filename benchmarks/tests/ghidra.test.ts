@@ -45,6 +45,8 @@ describe("benchmarks Seam 5 (NSA Ghidra Headless WASM resistance — both games)
           expect(mod.failed_count).toBe(0);
           expect(mod.defined_strings).toEqual([]);
           expect(mod.leaked_markers_in_decompiled_c).toEqual([]);
+          // WASM CFF (br_table + XOR-delta + decoy states) must inflate instruction count significantly
+          expect(mod.instruction_count).toBeGreaterThanOrEqual(240);
         }
       }
     }, 180_000);

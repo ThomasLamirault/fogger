@@ -14,11 +14,11 @@
 
 | Module | WASM Size | Ghidra Language | Functions Decompiled | Instructions | Ghidra Analysis Time | Secret / Float / Name Leaks |
 | :--- | ---: | :--- | ---: | ---: | ---: | ---: |
-| `module-0.wasm` | `1486 B` | `Wasm:LE:32:default` | `3/3` | `294` | `3848 ms` (decomp `24 ms`) | **0** |
-| `module-1.wasm` | `1392 B` | `Wasm:LE:32:default` | `2/2` | `167` | `3833 ms` (decomp `26 ms`) | **0** |
+| `module-0.wasm` | `1973 B` | `Wasm:LE:32:default` | `3/3` | `511` | `3912 ms` (decomp `38 ms`) | **0** |
+| `module-1.wasm` | `1596 B` | `Wasm:LE:32:default` | `2/2` | `256` | `3949 ms` (decomp `30 ms`) | **0** |
 
-- **Total Ghidra Headless wall-clock time**: `7681 ms`
+- **Total Ghidra Headless wall-clock time**: `7861 ms`
 - **Total leaked markers in Ghidra pseudo-C & defined strings**: **`0`**
 - **What Ghidra sees vs what holds**:
-  - Ghidra recovers the decompiled C skeleton of the WASM functions under randomized 2-letter export names (`cj, aw, rt, bn` / `jp, rc, of`).
+  - Ghidra recovers the decompiled C skeleton of the WASM functions under randomized 2-letter export names (`xs, kx, ls, bn` / `jp, rc, of`).
   - **All secrets, GLSL shaders, VM bytecode, and IEEE-754 thresholds remain blocked**: the Data Section stays CBC-encrypted until runtime `envMix` unlocking, and every numeric constant inside direct WASM functions appears only as an opaque rotated `i64` XORed with runtime `global 1`.

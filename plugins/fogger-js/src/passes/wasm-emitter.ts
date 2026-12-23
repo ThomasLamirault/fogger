@@ -26,8 +26,10 @@ const OP_ELSE = 0x05;
 const OP_END = 0x0b;
 const OP_BR = 0x0c;
 const OP_BR_IF = 0x0d;
+const OP_BR_TABLE = 0x0e;
 const OP_RETURN = 0x0f;
 const OP_DROP = 0x1a;
+const OP_SELECT = 0x1b;
 
 const OP_LOCAL_GET = 0x20;
 const OP_LOCAL_SET = 0x21;
@@ -157,6 +159,164 @@ function rotr64(val: bigint, shift: number): bigint {
   return (((val & MASK64) >> s) | ((val & MASK64) << (64n - s))) & MASK64;
 }
 
+function rotl64(val: bigint, shift: number): bigint {
+  const s = BigInt(shift & 63);
+  if (s === 0n) return val & MASK64;
+  return (((val & MASK64) << s) | ((val & MASK64) >> (64n - s))) & MASK64;
+}
+
+function modInv32(a: number): number {
+  let x = a | 0;
+  for (let i = 0; i < 5; i++) {
+    x = Math.imul(x, (2 - Math.imul(a, x)) | 0);
+  }
+  return x | 0;
+}
+
+type WasmCffTerm =
+  | { kind: "jump"; target: number }
+  | { kind: "branch"; condOps: number[]; trueTarget: number; falseTarget: number }
+  | { kind: "return" };
+
+interface WasmCffBlock {
+  ops: number[];
+  term: WasmCffTerm;
+}
+
+/**
+ * Emits a shuffled WebAssembly Control-Flow Flattening (CFF) `br_table` state machine:
+ * - Basic blocks (including decoy states) are randomly permuted using the Build Seed PRNG.
+ * - Each state holds an opaque 32-bit token `((slot - B) * A) ^ ((expectedGlobal0 * C) ^ K0)`.
+ * - Dispatch decodes the `br_table` slot via `((state ^ ((global.get 0 * C) ^ K0)) * A_inv) + B`,
+ *   binding every control-flow transition to runtime mutable `global 0`.
+ * - Transitions use XOR-delta updates (`state ^= delta`) and branchless `select` (`0x1b`)
+ *   for conditional edges, eliminating high-level `if`/`while`/`for` structure in Ghidra & Zword.
+ */
+function emitFlattenedWasmDispatcher(
+  blocks: WasmCffBlock[],
+  entryBlockIdx: number,
+  stateLocal: number,
+  expectedGlobal0: 0 | 1,
+  prng: SeededPrng
+): number[] {
+  const m = blocks.length;
+  const blockAtSlot = Array.from({ length: m }, (_, i) => i);
+  for (let i = m - 1; i > 0; i--) {
+    const j = prng.int(0, i);
+    const tmp = blockAtSlot[i];
+    blockAtSlot[i] = blockAtSlot[j];
+    blockAtSlot[j] = tmp;
+  }
+
+  const slotOfBlock = new Array<number>(m);
+  for (let s = 0; s < m; s++) {
+    slotOfBlock[blockAtSlot[s]] = s;
+  }
+
+  const mulA = ((prng.int(1, 0x3fffffff) << 1) | 1) | 0;
+  const invA = modInv32(mulA);
+  const offB = prng.nextUint32() | 0;
+  const keyC = (prng.nextUint32() | 1) | 0;
+  const keyK0 = prng.nextUint32() | 0;
+  const runtimeKey = (Math.imul(expectedGlobal0, keyC) ^ keyK0) | 0;
+
+  const token = new Array<number>(m);
+  for (let b = 0; b < m; b++) {
+    token[b] = (Math.imul((slotOfBlock[b] - offB) | 0, mulA) ^ runtimeKey) | 0;
+  }
+
+  const out: number[] = [];
+
+  // Initialize stateLocal to opaque entry token
+  out.push(
+    OP_I32_CONST,
+    ...encodeI32(token[entryBlockIdx]),
+    OP_LOCAL_SET,
+    ...encodeU32(stateLocal)
+  );
+
+  // Outer dispatcher loop + (M + 1) nested blocks: $trap + $case_{M-1} .. $case_0
+  out.push(OP_LOOP, BLOCK_VOID);
+  for (let i = 0; i <= m; i++) {
+    out.push(OP_BLOCK, BLOCK_VOID);
+  }
+
+  // Decode slot = (((state ^ ((global.get 0 * keyC) ^ keyK0)) * invA) + offB) -> br_table 0..M-1 default=M
+  out.push(
+    OP_LOCAL_GET,
+    ...encodeU32(stateLocal),
+    OP_GLOBAL_GET,
+    ...encodeU32(0),
+    OP_I32_CONST,
+    ...encodeI32(keyC),
+    OP_I32_MUL,
+    OP_I32_CONST,
+    ...encodeI32(keyK0),
+    OP_I32_XOR,
+    OP_I32_XOR,
+    OP_I32_CONST,
+    ...encodeI32(invA),
+    OP_I32_MUL,
+    OP_I32_CONST,
+    ...encodeI32(offB),
+    OP_I32_ADD,
+    OP_BR_TABLE,
+    ...encodeU32(m)
+  );
+  for (let s = 0; s < m; s++) {
+    out.push(...encodeU32(s));
+  }
+  out.push(...encodeU32(m)); // default target -> $trap
+
+  for (let s = 0; s < m; s++) {
+    out.push(OP_END); // close $case_s
+    const bIdx = blockAtSlot[s];
+    const blk = blocks[bIdx];
+    for (let i = 0; i < blk.ops.length; i++) {
+      out.push(blk.ops[i]);
+    }
+
+    const curToken = token[bIdx];
+    if (blk.term.kind === "jump") {
+      const delta = (curToken ^ token[blk.term.target]) | 0;
+      out.push(
+        OP_LOCAL_GET,
+        ...encodeU32(stateLocal),
+        OP_I32_CONST,
+        ...encodeI32(delta),
+        OP_I32_XOR,
+        OP_LOCAL_SET,
+        ...encodeU32(stateLocal),
+        OP_BR,
+        ...encodeU32(m - s)
+      );
+    } else if (blk.term.kind === "branch") {
+      const deltaT = (curToken ^ token[blk.term.trueTarget]) | 0;
+      const deltaF = (curToken ^ token[blk.term.falseTarget]) | 0;
+      out.push(
+        OP_LOCAL_GET,
+        ...encodeU32(stateLocal),
+        OP_I32_CONST,
+        ...encodeI32(deltaT),
+        OP_I32_CONST,
+        ...encodeI32(deltaF),
+        ...blk.term.condOps,
+        OP_SELECT,
+        OP_I32_XOR,
+        OP_LOCAL_SET,
+        ...encodeU32(stateLocal),
+        OP_BR,
+        ...encodeU32(m - s)
+      );
+    }
+    // kind === "return": blk.ops already ends with OP_RETURN
+  }
+
+  // Close $trap -> unreachable, close $dispatch loop -> unreachable fallback
+  out.push(OP_END, OP_UNREACHABLE, OP_END, OP_UNREACHABLE);
+  return out;
+}
+
 function f64ToBits64(v: number): bigint {
   const buf = new ArrayBuffer(8);
   const dv = new DataView(buf);
@@ -181,6 +341,7 @@ export interface CompiledWasmFunction {
   exportName: string;
   paramCount: number;
   extraF64Locals: number;
+  extraI32Locals: number;
   bodyBytes: number[];
 }
 
@@ -255,12 +416,14 @@ export function tryCompileDirectWasmFunction(
   collectLocals(fn.body);
   if (!supported) return null;
 
-  // Reserve two scratch f64 locals for short-circuit logical ops, truthiness, and modulo (%)
+  // Reserve scratch f64 locals (tmpSlot, tmpSlot2, retSlot) + 1 i32 CFF state local
   const tmpSlot = locals.size;
   const tmpSlot2 = locals.size + 1;
-  const extraF64Locals = locals.size - paramCount + 2;
+  const retSlot = locals.size + 2;
+  const extraF64Locals = locals.size - paramCount + 3;
+  const stateSlot = paramCount + extraF64Locals;
 
-  const out: number[] = [];
+  let out: number[] = [];
 
   const emitObfF64 = (val: number): void => {
     const bits = f64ToBits64(val);
@@ -278,17 +441,6 @@ export function tryCompileDirectWasmFunction(
       OP_F64_REINTERPRET_I64
     );
   };
-
-  // Entry lock guard: cannot invoke until WASM unlock() passes integrity verification
-  out.push(
-    OP_GLOBAL_GET,
-    ...encodeU32(0),
-    OP_I32_EQZ,
-    OP_IF,
-    BLOCK_VOID,
-    OP_UNREACHABLE,
-    OP_END
-  );
 
   const emitToI32 = (): void => {
     // Exact JS ToInt32 semantics (mod 2^32) for all 53-bit safe integers via i64 -> wrap
@@ -602,121 +754,316 @@ export function tryCompileDirectWasmFunction(
     return false;
   };
 
-  const compileStmt = (stmt: t.Statement): boolean => {
-    if (t.isEmptyStatement(stmt)) return true;
+  const blocks: WasmCffBlock[] = [];
+  const allocBlock = (): number => {
+    const idx = blocks.length;
+    blocks.push({ ops: [], term: { kind: "return" } });
+    return idx;
+  };
+
+  // Shared EXIT block: every `return` stores into retSlot and transitions here via XOR-delta
+  const exitBlockIdx = allocBlock();
+  blocks[exitBlockIdx].ops.push(OP_LOCAL_GET, ...encodeU32(retSlot), OP_RETURN);
+  blocks[exitBlockIdx].term = { kind: "return" };
+
+  const entryBlockIdx = allocBlock();
+
+  const withBuf = (target: number[], fnExec: () => boolean): boolean => {
+    const prev = out;
+    out = target;
+    const ok = fnExec();
+    out = prev;
+    return ok;
+  };
+
+  // Compiles statements into flattened basic blocks; returns active fallthrough block or null if terminated
+  const compileStmtIntoCfg = (
+    stmt: t.Statement,
+    curBlock: number
+  ): { ok: boolean; nextBlock: number | null } => {
+    if (t.isEmptyStatement(stmt)) return { ok: true, nextBlock: curBlock };
+
     if (t.isBlockStatement(stmt)) {
+      let active: number | null = curBlock;
       for (const s of stmt.body) {
-        if (!compileStmt(s)) return false;
+        if (active === null) break;
+        // Split sequential statements into distinct shuffled CFF blocks (capped for compact <4KB WASM)
+        if (
+          blocks[active].ops.length > 0 &&
+          blocks.length < 10 &&
+          !t.isEmptyStatement(s)
+        ) {
+          const next = allocBlock();
+          blocks[active].term = { kind: "jump", target: next };
+          active = next;
+        }
+        const res = compileStmtIntoCfg(s, active);
+        if (!res.ok) return { ok: false, nextBlock: null };
+        active = res.nextBlock;
       }
-      return true;
+      return { ok: true, nextBlock: active };
     }
+
     if (t.isVariableDeclaration(stmt)) {
-      for (const decl of stmt.declarations) {
-        if (!t.isIdentifier(decl.id)) return false;
-        const slot = locals.get(decl.id.name);
-        if (slot === undefined) return false;
-        if (decl.init) {
-          if (!compileF64(decl.init)) return false;
+      const ok = withBuf(blocks[curBlock].ops, () => {
+        for (const decl of stmt.declarations) {
+          if (!t.isIdentifier(decl.id)) return false;
+          const slot = locals.get(decl.id.name);
+          if (slot === undefined) return false;
+          if (decl.init) {
+            if (!compileF64(decl.init)) return false;
+          } else {
+            emitObfF64(0);
+          }
+          out.push(OP_LOCAL_SET, ...encodeU32(slot));
+        }
+        return true;
+      });
+      return { ok, nextBlock: ok ? curBlock : null };
+    }
+
+    if (t.isExpressionStatement(stmt)) {
+      const ok = withBuf(blocks[curBlock].ops, () => {
+        if (!compileF64(stmt.expression)) return false;
+        out.push(OP_DROP);
+        return true;
+      });
+      return { ok, nextBlock: ok ? curBlock : null };
+    }
+
+    if (t.isReturnStatement(stmt)) {
+      const ok = withBuf(blocks[curBlock].ops, () => {
+        if (stmt.argument) {
+          if (!compileF64(stmt.argument)) return false;
         } else {
           emitObfF64(0);
         }
-        out.push(OP_LOCAL_SET, ...encodeU32(slot));
-      }
-      return true;
+        out.push(OP_LOCAL_SET, ...encodeU32(retSlot));
+        return true;
+      });
+      if (!ok) return { ok: false, nextBlock: null };
+      blocks[curBlock].term = { kind: "jump", target: exitBlockIdx };
+      return { ok: true, nextBlock: null };
     }
-    if (t.isExpressionStatement(stmt)) {
-      if (!compileF64(stmt.expression)) return false;
-      out.push(OP_DROP);
-      return true;
-    }
-    if (t.isReturnStatement(stmt)) {
-      if (stmt.argument) {
-        if (!compileF64(stmt.argument)) return false;
-      } else {
-        emitObfF64(0);
-      }
-      out.push(OP_RETURN);
-      return true;
-    }
+
     if (t.isIfStatement(stmt)) {
-      if (!compileBool(stmt.test)) return false;
-      // Combine with WASM opaque always-true check (global 0 === 1 after unlock)
-      out.push(OP_GLOBAL_GET, ...encodeU32(0), OP_I32_AND, OP_IF, BLOCK_VOID);
-      if (!compileStmt(stmt.consequent)) return false;
+      const condOps: number[] = [];
+      const condOk = withBuf(condOps, () => {
+        if (!compileBool(stmt.test)) return false;
+        // Combine with WASM runtime unlock guard (global 0 === 1 after unlock)
+        out.push(OP_GLOBAL_GET, ...encodeU32(0), OP_I32_AND);
+        return true;
+      });
+      if (!condOk) return { ok: false, nextBlock: null };
+
+      const thenEntry = allocBlock();
+      const thenRes = compileStmtIntoCfg(stmt.consequent, thenEntry);
+      if (!thenRes.ok) return { ok: false, nextBlock: null };
+
       if (stmt.alternate) {
-        out.push(OP_ELSE);
-        if (!compileStmt(stmt.alternate)) return false;
+        const elseEntry = allocBlock();
+        const elseRes = compileStmtIntoCfg(stmt.alternate, elseEntry);
+        if (!elseRes.ok) return { ok: false, nextBlock: null };
+
+        blocks[curBlock].term = {
+          kind: "branch",
+          condOps,
+          trueTarget: thenEntry,
+          falseTarget: elseEntry,
+        };
+
+        if (thenRes.nextBlock === null && elseRes.nextBlock === null) {
+          return { ok: true, nextBlock: null };
+        }
+        const mergeBlock = allocBlock();
+        if (thenRes.nextBlock !== null) {
+          blocks[thenRes.nextBlock].term = { kind: "jump", target: mergeBlock };
+        }
+        if (elseRes.nextBlock !== null) {
+          blocks[elseRes.nextBlock].term = { kind: "jump", target: mergeBlock };
+        }
+        return { ok: true, nextBlock: mergeBlock };
+      } else {
+        const mergeBlock = allocBlock();
+        blocks[curBlock].term = {
+          kind: "branch",
+          condOps,
+          trueTarget: thenEntry,
+          falseTarget: mergeBlock,
+        };
+        if (thenRes.nextBlock !== null) {
+          blocks[thenRes.nextBlock].term = { kind: "jump", target: mergeBlock };
+        }
+        return { ok: true, nextBlock: mergeBlock };
       }
-      out.push(OP_END);
-      return true;
     }
+
     if (t.isWhileStatement(stmt)) {
-      out.push(OP_BLOCK, BLOCK_VOID, OP_LOOP, BLOCK_VOID);
-      if (!compileBool(stmt.test)) return false;
-      out.push(OP_I32_EQZ, OP_BR_IF, ...encodeU32(1));
-      if (!compileStmt(stmt.body)) return false;
-      out.push(OP_BR, ...encodeU32(0), OP_END, OP_END);
-      return true;
+      const condBlock = allocBlock();
+      const bodyEntry = allocBlock();
+      const afterBlock = allocBlock();
+
+      blocks[curBlock].term = { kind: "jump", target: condBlock };
+
+      const condOps: number[] = [];
+      if (!withBuf(condOps, () => compileBool(stmt.test))) {
+        return { ok: false, nextBlock: null };
+      }
+      blocks[condBlock].term = {
+        kind: "branch",
+        condOps,
+        trueTarget: bodyEntry,
+        falseTarget: afterBlock,
+      };
+
+      const bodyRes = compileStmtIntoCfg(stmt.body, bodyEntry);
+      if (!bodyRes.ok) return { ok: false, nextBlock: null };
+      if (bodyRes.nextBlock !== null) {
+        blocks[bodyRes.nextBlock].term = { kind: "jump", target: condBlock };
+      }
+      return { ok: true, nextBlock: afterBlock };
     }
+
     if (t.isForStatement(stmt)) {
+      let preBlock: number | null = curBlock;
       if (stmt.init) {
         if (t.isVariableDeclaration(stmt.init)) {
-          if (!compileStmt(stmt.init)) return false;
+          const initRes = compileStmtIntoCfg(stmt.init, curBlock);
+          if (!initRes.ok) return { ok: false, nextBlock: null };
+          preBlock = initRes.nextBlock;
         } else {
-          if (!compileF64(stmt.init)) return false;
-          out.push(OP_DROP);
+          const initOk = withBuf(blocks[curBlock].ops, () => {
+            if (!compileF64(stmt.init as t.Expression)) return false;
+            out.push(OP_DROP);
+            return true;
+          });
+          if (!initOk) return { ok: false, nextBlock: null };
         }
       }
-      out.push(OP_BLOCK, BLOCK_VOID, OP_LOOP, BLOCK_VOID);
+      if (preBlock === null) return { ok: true, nextBlock: null };
+
+      const condBlock = allocBlock();
+      const bodyEntry = allocBlock();
+      const afterBlock = allocBlock();
+
+      blocks[preBlock].term = { kind: "jump", target: condBlock };
+
       if (stmt.test) {
-        if (!compileBool(stmt.test)) return false;
-        out.push(OP_I32_EQZ, OP_BR_IF, ...encodeU32(1));
+        const condOps: number[] = [];
+        if (!withBuf(condOps, () => compileBool(stmt.test!))) {
+          return { ok: false, nextBlock: null };
+        }
+        blocks[condBlock].term = {
+          kind: "branch",
+          condOps,
+          trueTarget: bodyEntry,
+          falseTarget: afterBlock,
+        };
+      } else {
+        blocks[condBlock].term = { kind: "jump", target: bodyEntry };
       }
-      if (!compileStmt(stmt.body)) return false;
-      if (stmt.update) {
-        if (!compileF64(stmt.update)) return false;
-        out.push(OP_DROP);
+
+      const bodyRes = compileStmtIntoCfg(stmt.body, bodyEntry);
+      if (!bodyRes.ok) return { ok: false, nextBlock: null };
+      if (bodyRes.nextBlock !== null) {
+        if (stmt.update) {
+          const updOk = withBuf(blocks[bodyRes.nextBlock].ops, () => {
+            if (!compileF64(stmt.update!)) return false;
+            out.push(OP_DROP);
+            return true;
+          });
+          if (!updOk) return { ok: false, nextBlock: null };
+        }
+        blocks[bodyRes.nextBlock].term = { kind: "jump", target: condBlock };
       }
-      out.push(OP_BR, ...encodeU32(0), OP_END, OP_END);
-      return true;
+      return { ok: true, nextBlock: afterBlock };
     }
-    return false;
+
+    return { ok: false, nextBlock: null };
   };
 
-  for (const s of fn.body.body) {
-    if (!compileStmt(s)) return null;
+  const bodyRes = compileStmtIntoCfg(fn.body, entryBlockIdx);
+  if (!bodyRes.ok) return null;
+
+  if (bodyRes.nextBlock !== null) {
+    withBuf(blocks[bodyRes.nextBlock].ops, () => {
+      emitObfF64(0);
+      out.push(OP_LOCAL_SET, ...encodeU32(retSlot));
+      return true;
+    });
+    blocks[bodyRes.nextBlock].term = { kind: "jump", target: exitBlockIdx };
   }
 
-  // Fallback return 0.0 so WASM function end type checks cleanly
-  emitObfF64(0);
-  out.push(OP_END);
+  // Inject 1 plausible decoy CFF state (writes masked global_1 arithmetic to tmpSlot + cross-edge)
+  // and wire an opaque always-true `select` edge from a real jump block so Ghidra cannot prune it
+  const realCount = blocks.length;
+  const decoyIdx = allocBlock();
+  withBuf(blocks[decoyIdx].ops, () => {
+    emitObfF64(prng.int(3, 97) + 0.375);
+    out.push(OP_LOCAL_GET, ...encodeU32(tmpSlot), OP_F64_ADD, OP_LOCAL_SET, ...encodeU32(tmpSlot));
+    return true;
+  });
+  const decoyTarget = prng.int(0, realCount - 1);
+  blocks[decoyIdx].term = { kind: "jump", target: decoyTarget };
+
+  // Upgrade the first simple jump block to an opaque `select` branch pointing false -> decoyIdx
+  for (let i = 0; i < realCount; i++) {
+    const term = blocks[i].term;
+    if (term.kind === "jump") {
+      // Opaque always-true: ((global.get 0 * (global.get 0 + 1)) & 1) == 0
+      const opaqueCond = [
+        OP_GLOBAL_GET,
+        ...encodeU32(0),
+        OP_GLOBAL_GET,
+        ...encodeU32(0),
+        OP_I32_CONST,
+        ...encodeI32(1),
+        OP_I32_ADD,
+        OP_I32_MUL,
+        OP_I32_CONST,
+        ...encodeI32(1),
+        OP_I32_AND,
+        OP_I32_EQZ,
+      ];
+      blocks[i].term = {
+        kind: "branch",
+        condOps: opaqueCond,
+        trueTarget: term.target,
+        falseTarget: decoyIdx,
+      };
+      break;
+    }
+  }
+
+  // Assemble final function body: runtime lock guard + shuffled CFF br_table dispatcher + function END
+  const finalBody: number[] = [
+    OP_GLOBAL_GET,
+    ...encodeU32(0),
+    OP_I32_EQZ,
+    OP_IF,
+    BLOCK_VOID,
+    OP_UNREACHABLE,
+    OP_END,
+    ...emitFlattenedWasmDispatcher(blocks, entryBlockIdx, stateSlot, 1, prng),
+    OP_END,
+  ];
 
   return {
     exportName,
     paramCount,
     extraF64Locals,
-    bodyBytes: out,
+    extraI32Locals: 1,
+    bodyBytes: finalBody,
   };
 }
 
-function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
+function buildUnlockFuncBody(cfg: WasmKernelConfig, prng: SeededPrng): number[] {
   const plainLen = cfg.encryptedContainer.length - 2;
-  const body: number[] = [];
+  // Locals: 0=envMix (param), 1=i, 2=state, 3=stride, 4=acc, 5=expected, 6=cffState
+  const CFF_STATE_LOCAL = 6;
 
-  // 1. If already unlocked (global 0 !== 0), return 1
-  body.push(
-    OP_GLOBAL_GET,
-    ...encodeU32(0),
-    OP_IF,
-    BLOCK_VOID,
-    OP_I32_CONST,
-    ...encodeI32(1),
-    OP_RETURN,
-    OP_END
-  );
-
-  // 2. Opaque predicate: ((envMix * (envMix + 1)) & 1) !== 0 -> return 0 (never triggers)
-  body.push(
+  // Stage 0 (INIT): opaque predicate ((envMix * (envMix + 1)) & 1) == 0 -> UNMASK_HDR else DECOY
+  const opaqueEnvTrue = [
     OP_LOCAL_GET,
     ...encodeU32(0),
     OP_LOCAL_GET,
@@ -728,16 +1075,11 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_I32_CONST,
     ...encodeI32(1),
     OP_I32_AND,
-    OP_IF,
-    BLOCK_VOID,
-    OP_I32_CONST,
-    ...encodeI32(0),
-    OP_RETURN,
-    OP_END
-  );
+    OP_I32_EQZ,
+  ];
 
-  // 3. Unmask (xorInit -> local 2, stride -> local 3) from mem[0..1]
-  body.push(
+  // Stage 1 (UNMASK_HDR): Unmask (xorInit -> local 2, stride -> local 3) from mem[0..1], i = 0
+  const unmaskHdrOps = [
     OP_I32_CONST,
     ...encodeI32(0),
     OP_I32_LOAD8_U,
@@ -753,10 +1095,7 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     ...encodeI32(255),
     OP_I32_AND,
     OP_LOCAL_SET,
-    ...encodeU32(2)
-  );
-
-  body.push(
+    ...encodeU32(2),
     OP_I32_CONST,
     ...encodeI32(1),
     OP_I32_LOAD8_U,
@@ -778,15 +1117,15 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     ...encodeI32(255),
     OP_I32_AND,
     OP_LOCAL_SET,
-    ...encodeU32(3)
-  );
-
-  // 4. CBC decrypt loop in-place: mem[i] = mem[i + 2] ^ state for i in 0..plainLen-1
-  body.push(
+    ...encodeU32(3),
     OP_I32_CONST,
     ...encodeI32(0),
     OP_LOCAL_SET,
     ...encodeU32(1),
+  ];
+
+  // Stage 2 (CBC_LOOP): Decrypt mem[0..plainLen-1] in-place from mem[2..plainLen+1]
+  const cbcLoopOps = [
     OP_BLOCK,
     BLOCK_VOID,
     OP_LOOP,
@@ -798,7 +1137,6 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_I32_GE_U,
     OP_BR_IF,
     ...encodeU32(1),
-    // mem[i] = (mem[i + 2] ^ state), saving pByte into local 4
     OP_LOCAL_GET,
     ...encodeU32(1),
     OP_LOCAL_GET,
@@ -817,7 +1155,6 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_I32_STORE8,
     0x00,
     0x00,
-    // state = ((((state ^ pByte) * stride) + (i & 31) + 1) & 255)
     OP_LOCAL_GET,
     ...encodeU32(2),
     OP_LOCAL_GET,
@@ -840,7 +1177,6 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_I32_AND,
     OP_LOCAL_SET,
     ...encodeU32(2),
-    // i++
     OP_LOCAL_GET,
     ...encodeU32(1),
     OP_I32_CONST,
@@ -851,11 +1187,11 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_BR,
     ...encodeU32(0),
     OP_END,
-    OP_END
-  );
+    OP_END,
+  ];
 
-  // 5. Read big-endian expected 32-bit checksum from mem[0..3] into local 5
-  body.push(
+  // Stage 3 (READ_HASH): Read expected 32-bit big-endian checksum from mem[0..3] into local 5
+  const readHashOps = [
     OP_I32_CONST,
     ...encodeI32(0),
     OP_I32_LOAD8_U,
@@ -889,11 +1225,7 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     0x00,
     OP_I32_OR,
     OP_LOCAL_SET,
-    ...encodeU32(5)
-  );
-
-  // 6. Compute Seeded Integrity Hash over mem[4..plainLen-1] into local 4
-  body.push(
+    ...encodeU32(5),
     OP_I32_CONST,
     ...encodeI32(cfg.hashInit | 0),
     OP_LOCAL_SET,
@@ -902,6 +1234,11 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     ...encodeI32(4),
     OP_LOCAL_SET,
     ...encodeU32(1),
+  ];
+
+  // Stage 4 (HASH_LOOP): Compute Seeded Integrity Hash over mem[4..plainLen-1] into local 4,
+  // then branch via select: hash != expected -> UNLOCK_FAIL else UNLOCK_OK
+  const hashLoopOps = [
     OP_BLOCK,
     BLOCK_VOID,
     OP_LOOP,
@@ -936,26 +1273,18 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     OP_BR,
     ...encodeU32(0),
     OP_END,
-    OP_END
-  );
-
-  // 7. Check hash === expected; if mismatch return 0 (locked)
-  body.push(
+    OP_END,
+  ];
+  const hashMismatchCond = [
     OP_LOCAL_GET,
     ...encodeU32(4),
     OP_LOCAL_GET,
     ...encodeU32(5),
     OP_I32_NE,
-    OP_IF,
-    BLOCK_VOID,
-    OP_I32_CONST,
-    ...encodeI32(0),
-    OP_RETURN,
-    OP_END
-  );
+  ];
 
-  // 8. Derive 64-bit runtime key global 1 & unlock global 0
-  body.push(
+  // Stage 5 (UNLOCK_OK): Derive 64-bit runtime key global 1, set global 0 = 1, return 1
+  const unlockOkOps = [
     OP_LOCAL_GET,
     ...encodeU32(0),
     OP_I64_EXTEND_I32_U,
@@ -973,13 +1302,59 @@ function buildUnlockFuncBody(cfg: WasmKernelConfig): number[] {
     ...encodeU32(0),
     OP_I32_CONST,
     ...encodeI32(1),
-    OP_END
-  );
+    OP_RETURN,
+  ];
 
-  return body;
+  // Stage 6 (UNLOCK_FAIL): return 0
+  const unlockFailOps = [OP_I32_CONST, ...encodeI32(0), OP_RETURN];
+
+  // Stage 7 (DECOY): bogus hash scramble -> UNLOCK_FAIL
+  const decoyOps = [
+    OP_LOCAL_GET,
+    ...encodeU32(4),
+    OP_I32_CONST,
+    ...encodeI32(prng.nextUint32() | 0),
+    OP_I32_XOR,
+    OP_I32_CONST,
+    ...encodeI32((prng.nextUint32() | 1) | 0),
+    OP_I32_MUL,
+    OP_LOCAL_SET,
+    ...encodeU32(4),
+  ];
+
+  const blocks: WasmCffBlock[] = [
+    { ops: [], term: { kind: "branch", condOps: opaqueEnvTrue, trueTarget: 1, falseTarget: 7 } }, // 0: INIT
+    { ops: unmaskHdrOps, term: { kind: "jump", target: 2 } }, // 1: UNMASK_HDR
+    { ops: cbcLoopOps, term: { kind: "jump", target: 3 } }, // 2: CBC_LOOP
+    { ops: readHashOps, term: { kind: "jump", target: 4 } }, // 3: READ_HASH
+    { ops: hashLoopOps, term: { kind: "branch", condOps: hashMismatchCond, trueTarget: 6, falseTarget: 5 } }, // 4: HASH_LOOP
+    { ops: unlockOkOps, term: { kind: "return" } }, // 5: UNLOCK_OK
+    { ops: unlockFailOps, term: { kind: "return" } }, // 6: UNLOCK_FAIL
+    { ops: decoyOps, term: { kind: "jump", target: 6 } }, // 7: DECOY
+  ];
+
+  return [
+    // Fast-path idempotent check: if already unlocked (global 0 !== 0), return 1 before CFF loop
+    OP_GLOBAL_GET,
+    ...encodeU32(0),
+    OP_IF,
+    BLOCK_VOID,
+    OP_I32_CONST,
+    ...encodeI32(1),
+    OP_RETURN,
+    OP_END,
+    ...emitFlattenedWasmDispatcher(blocks, 0, CFF_STATE_LOCAL, 0, prng),
+    OP_END,
+  ];
 }
 
 function buildUnmaskOpFuncBody(cfg: WasmKernelConfig): number[] {
+  const key64 = deriveWasmKey64(cfg.envMixValue, cfg.keyMul64, cfg.keyXor64);
+  const k0 = Number(key64 & 0xffffffffn) | 0;
+  const k1 = Number(rotl64(key64, 47) & 0xffffffffn) | 0;
+  const maskedInit = (cfg.opMaskInit ^ k0) | 0;
+  const maskedStride = (cfg.opMaskStride ^ k1) | 0;
+
   const body: number[] = [];
 
   // Lock guard
@@ -1014,16 +1389,30 @@ function buildUnmaskOpFuncBody(cfg: WasmKernelConfig): number[] {
     OP_END
   );
 
-  // (opByte ^ ((opMaskInit + pc * opMaskStride) & 255)) & 255
+  // Runtime-keyed opcode unmasking:
+  // init   = i32.wrap_i64(global.get 1) ^ maskedInit
+  // stride = i32.wrap_i64(i64.rotl(global.get 1, 47)) ^ maskedStride
+  // result = (opByte ^ ((init + pc * stride) & 255)) & 255
   body.push(
     OP_LOCAL_GET,
     ...encodeU32(0),
+    OP_GLOBAL_GET,
+    ...encodeU32(1),
+    OP_I32_WRAP_I64,
     OP_I32_CONST,
-    ...encodeI32(cfg.opMaskInit),
+    ...encodeI32(maskedInit),
+    OP_I32_XOR,
     OP_LOCAL_GET,
     ...encodeU32(1),
+    OP_GLOBAL_GET,
+    ...encodeU32(1),
+    OP_I64_CONST,
+    ...encodeI64(47n),
+    OP_I64_ROTL,
+    OP_I32_WRAP_I64,
     OP_I32_CONST,
-    ...encodeI32(cfg.opMaskStride),
+    ...encodeI32(maskedStride),
+    OP_I32_XOR,
     OP_I32_MUL,
     OP_I32_ADD,
     OP_I32_CONST,
@@ -1138,14 +1527,18 @@ export function buildObfuscatedWasmModule(
     return [...encodeU32(full.length), ...full];
   };
 
-  const unlockBody = encodeCodeBody([[...encodeU32(5), VAL_I32]], buildUnlockFuncBody(cfg));
+  const unlockBody = encodeCodeBody([[...encodeU32(6), VAL_I32]], buildUnlockFuncBody(cfg, prng));
   const unmaskBody = encodeCodeBody([], buildUnmaskOpFuncBody(cfg));
-  const directBodies = directFunctions.map((fn) =>
-    encodeCodeBody(
-      fn.extraF64Locals > 0 ? [[...encodeU32(fn.extraF64Locals), VAL_F64]] : [],
-      fn.bodyBytes
-    )
-  );
+  const directBodies = directFunctions.map((fn) => {
+    const localDecls: number[][] = [];
+    if (fn.extraF64Locals > 0) {
+      localDecls.push([...encodeU32(fn.extraF64Locals), VAL_F64]);
+    }
+    if (fn.extraI32Locals > 0) {
+      localDecls.push([...encodeU32(fn.extraI32Locals), VAL_I32]);
+    }
+    return encodeCodeBody(localDecls, fn.bodyBytes);
+  });
   const codeSection = encodeSection(
     SEC_CODE,
     encodeVec([unlockBody, unmaskBody, ...directBodies])

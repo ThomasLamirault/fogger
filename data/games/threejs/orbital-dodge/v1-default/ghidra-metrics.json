@@ -5,72 +5,72 @@
   "ghidra_wasm_plugin_installed": true,
   "static_wasm_magic_found": false,
   "extracted_wasm_count": 2,
-  "total_ghidra_wall_ms": 7681,
+  "total_ghidra_wall_ms": 7861,
   "total_leaked_markers": 0,
   "modules": [
     {
       "wasm_file": "module-0.wasm",
-      "wasm_bytes": 1486,
+      "wasm_bytes": 1973,
       "inspection": {
         "index": 0,
         "filename": "module-0.wasm",
-        "bytes": 1486,
+        "bytes": 1973,
         "under_chromium_4kb_sync_limit": true,
         "has_name_section": false,
         "plaintext_float_leaks": [],
         "plaintext_string_leaks": [],
         "export_names": [
-          "cj",
-          "aw",
-          "rt",
+          "xs",
+          "kx",
+          "ls",
           "bn"
         ]
       },
       "ghidra_available": true,
-      "ghidra_wall_ms": 3848,
-      "ghidra_decompile_ms": 24,
+      "ghidra_wall_ms": 3912,
+      "ghidra_decompile_ms": 38,
       "language_id": "Wasm:LE:32:default",
-      "instruction_count": 294,
+      "instruction_count": 511,
       "function_count": 3,
       "decompiled_count": 3,
       "failed_count": 0,
       "defined_strings": [],
       "leaked_markers_in_decompiled_c": [],
-      "decompiled_c_bytes": 2226,
+      "decompiled_c_bytes": 5325,
       "functions": [
         {
-          "name": "aw",
+          "name": "kx",
           "entry": "ram:80000052",
-          "size": 270,
-          "decompile_ms": 18,
+          "size": 456,
+          "decompile_ms": 25,
           "success": true,
-          "c_lines": 31
+          "c_lines": 81
         },
         {
-          "name": "rt",
-          "entry": "ram:80000161",
-          "size": 46,
-          "decompile_ms": 2,
+          "name": "ls",
+          "entry": "ram:8000021b",
+          "size": 64,
+          "decompile_ms": 3,
           "success": true,
-          "c_lines": 14
+          "c_lines": 15
         },
         {
           "name": "bn",
-          "entry": "ram:80000191",
-          "size": 285,
-          "decompile_ms": 4,
+          "entry": "ram:8000025d",
+          "size": 566,
+          "decompile_ms": 10,
           "success": true,
-          "c_lines": 24
+          "c_lines": 90
         }
       ]
     },
     {
       "wasm_file": "module-1.wasm",
-      "wasm_bytes": 1392,
+      "wasm_bytes": 1596,
       "inspection": {
         "index": 1,
         "filename": "module-1.wasm",
-        "bytes": 1392,
+        "bytes": 1596,
         "under_chromium_4kb_sync_limit": true,
         "has_name_section": false,
         "plaintext_float_leaks": [],
@@ -82,32 +82,32 @@
         ]
       },
       "ghidra_available": true,
-      "ghidra_wall_ms": 3833,
-      "ghidra_decompile_ms": 26,
+      "ghidra_wall_ms": 3949,
+      "ghidra_decompile_ms": 30,
       "language_id": "Wasm:LE:32:default",
-      "instruction_count": 167,
+      "instruction_count": 256,
       "function_count": 2,
       "decompiled_count": 2,
       "failed_count": 0,
       "defined_strings": [],
       "leaked_markers_in_decompiled_c": [],
-      "decompiled_c_bytes": 1415,
+      "decompiled_c_bytes": 2694,
       "functions": [
         {
           "name": "rc",
           "entry": "ram:80000045",
-          "size": 271,
-          "decompile_ms": 23,
+          "size": 457,
+          "decompile_ms": 27,
           "success": true,
-          "c_lines": 31
+          "c_lines": 80
         },
         {
           "name": "of",
-          "entry": "ram:80000155",
-          "size": 46,
+          "entry": "ram:8000020f",
+          "size": 64,
           "decompile_ms": 3,
           "success": true,
-          "c_lines": 14
+          "c_lines": 15
         }
       ]
     }
